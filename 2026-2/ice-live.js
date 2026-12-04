@@ -500,7 +500,7 @@
       titulo: 'Boas-vindas ao Mural de Recados & Articulação Extensionista!',
       conteudo: 'Estudantes: este espaço é o canal oficial de comunicação assíncrona da nossa disciplina. Usem este mural para compartilhar links de formulários do Google Forms para coleta de dados das suas pesquisas, articular parcerias com outras duplas e tirar dúvidas.',
       categoria: 'aviso',
-      link_apoio: 'https://www.overleaf.com/project/6aee47eac2b88b3db042894d',
+      link_apoio: 'https://www.overleaf.com/docs?snip_uri=https://chameoandre.github.io/CST-Sistemas-para-internet-iniciacao-cientifica-extensionista/2026-2/templates-cotb/template_cotb2027_overleaf.zip',
       fixado: true,
       status: 'ativo'
     },
