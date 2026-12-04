@@ -26,9 +26,261 @@
   };
 
   const STORAGE_KEY_PROJETOS = 'ice_projetos_2026_2';
+  const STORAGE_KEY_AVALIACOES = 'ice_avaliacoes_2026_2';
+  const STORAGE_KEY_STATUS_OVERRIDES = 'ice_projetos_status_overrides_2026_2';
   const STORAGE_KEY_RECADOS = 'ice_recados_2026_2';
   const STORAGE_KEY_TOKEN = 'ice_google_id_token';
   const STORAGE_KEY_DOCENTES = 'ice_docentes_orientadores';
+
+  // Instrumentos oficiais da UC (Plano de Ensino 2026/2: A1=20%, A2=35%, A3=45%)
+  const INSTRUMENTOS_ICE = [
+    {
+      valor: 'A1 (Avaliação Conceitual)',
+      grupo: 'A1',
+      sigla: 'A1',
+      rotuloCurto: 'A1: Conceitual',
+      peso: 0.20
+    },
+    {
+      valor: 'A2 (Checkpoint 1: Tema & Lattes)',
+      grupo: 'A2',
+      sigla: 'CP1',
+      rotuloCurto: 'A2 • CP1 (Tema & Lattes)',
+      peso: 0.35
+    },
+    {
+      valor: 'A2 (Checkpoint 2: Dados no Colab & Overleaf)',
+      grupo: 'A2',
+      sigla: 'CP2',
+      rotuloCurto: 'A2 • CP2 (Colab & Overleaf)',
+      peso: 0.35
+    },
+    {
+      valor: 'A2 (Checkpoint 3: Versão Preliminar)',
+      grupo: 'A2',
+      sigla: 'CP3',
+      rotuloCurto: 'A2 • CP3 (Versão Preliminar)',
+      peso: 0.35
+    },
+    {
+      valor: 'A3 (Artigo Final COTB & Defesa)',
+      grupo: 'A3',
+      sigla: 'A3',
+      rotuloCurto: 'A3: Artigo COTB & Defesa',
+      peso: 0.45
+    }
+  ];
+
+  // Matriz Oficial de Rubricas (4 Dimensões × 2,5 pts = 10,0 pts)
+  const DIMENSOES_RUBRICA_ICE = [
+    {
+      id: 'dim0',
+      titulo: '1. Fundamentação Metodológica & Escopo',
+      descricao: 'Clareza da pergunta de pesquisa, objetivos alinhados à trilha e rigor metodológico.',
+      niveis: [
+        { rotulo: 'Insuficiente (0,5)', valor: 0.5, classe: 'insuficiente', desc: 'Sem pergunta clara ou fora do escopo.' },
+        { rotulo: 'Em Desenv. (1,2)', valor: 1.2, classe: 'desenvolvimento', desc: 'Escopo genérico ou objetivos parciais.' },
+        { rotulo: 'Conforme (2,0)', valor: 2.0, classe: 'conforme', desc: 'Objetivos claros e método coerente.' },
+        { rotulo: 'Excelente (2,5)', valor: 2.5, classe: 'excelente', desc: 'Recorte rigoroso e método replicável.' }
+      ]
+    },
+    {
+      id: 'dim1',
+      titulo: '2. Dados, Análise em Python & Gráficos',
+      descricao: 'Qualidade do dataset (CSV), execução no Colab, estatísticas descritivas e figuras em PDF.',
+      niveis: [
+        { rotulo: 'Insuficiente (0,5)', valor: 0.5, classe: 'insuficiente', desc: 'Sem dados piloto ou script com erros.' },
+        { rotulo: 'Em Desenv. (1,2)', valor: 1.2, classe: 'desenvolvimento', desc: 'Coleta parcial ou gráficos básicos.' },
+        { rotulo: 'Conforme (2,0)', valor: 2.0, classe: 'conforme', desc: 'CSV estruturado e gráficos vetoriais.' },
+        { rotulo: 'Excelente (2,5)', valor: 2.5, classe: 'excelente', desc: 'Análise sólida no padrão ACM (3,33").' }
+      ]
+    },
+    {
+      id: 'dim2',
+      titulo: '3. Escrita Científica LaTeX & Template COTB',
+      descricao: 'Uso correto do modelo ACM sigconf no Overleaf, tabelas booktabs, figuras e BibTeX.',
+      niveis: [
+        { rotulo: 'Insuficiente (0,5)', valor: 0.5, classe: 'insuficiente', desc: 'Sem Overleaf ou fora do template.' },
+        { rotulo: 'Em Desenv. (1,2)', valor: 1.2, classe: 'desenvolvimento', desc: 'Iniciado com falhas de formatação.' },
+        { rotulo: 'Conforme (2,0)', valor: 2.0, classe: 'conforme', desc: '2 colunas limpas com citações BibTeX.' },
+        { rotulo: 'Excelente (2,5)', valor: 2.5, classe: 'excelente', desc: 'Redação fluente pronta para o COTB.' }
+      ]
+    },
+    {
+      id: 'dim3',
+      titulo: '4. Impacto Extensionista (CHCE) & Entregas',
+      descricao: 'Vínculo comunitário/IFSC, atualização contínua da ficha, pontualidade e protagonismo.',
+      niveis: [
+        { rotulo: 'Insuficiente (0,5)', valor: 0.5, classe: 'insuficiente', desc: 'Sem vínculo comunitário ou atrasos.' },
+        { rotulo: 'Em Desenv. (1,2)', valor: 1.2, classe: 'desenvolvimento', desc: 'Vínculo superficial ou ficha incompleta.' },
+        { rotulo: 'Conforme (2,0)', valor: 2.0, classe: 'conforme', desc: 'Retorno claro e ficha alimentada.' },
+        { rotulo: 'Excelente (2,5)', valor: 2.5, classe: 'excelente', desc: 'Alto impacto social e postura exemplar.' }
+      ]
+    }
+  ];
+
+  // Estado auxiliar do Modal de Rubrica
+  let estadoRubricaAtual = { dim0: 2.5, dim1: 2.5, dim2: 2.5, dim3: 2.5 };
+  let rubricaEditandoId = null;
+  let subabaNotasAtual = 'entregas';
+
+  // Helpers de Status Ativo / Arquivado
+  function obterStatusOverrides() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_STATUS_OVERRIDES);
+      return raw ? JSON.parse(raw) : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function salvarStatusOverride(projetoId, status) {
+    try {
+      const overrides = obterStatusOverrides();
+      overrides[String(projetoId)] = status;
+      localStorage.setItem(STORAGE_KEY_STATUS_OVERRIDES, JSON.stringify(overrides));
+    } catch (_) {}
+  }
+
+  function aplicarStatusOverrides(listaProjetos) {
+    const overrides = obterStatusOverrides();
+    return (listaProjetos || []).map(p => {
+      const remoteStatus = String(p.status || '').trim().toLowerCase();
+      if (p.statusExplicito && remoteStatus) {
+        return { ...p, status: remoteStatus };
+      }
+      const override = overrides[String(p.id)];
+      const statusFinal = override || remoteStatus || 'ativo';
+      return { ...p, status: statusFinal };
+    });
+  }
+
+  function isProjetoAtivo(p) {
+    if (!p) return false;
+    const st = String(p.status || 'ativo').trim().toLowerCase();
+    return st !== 'inativo' && st !== 'arquivado' && st !== 'cancelado' && st !== 'encerrado';
+  }
+
+  function obterProjetosAtivos() {
+    return (window.ICE.projetos || []).filter(isProjetoAtivo);
+  }
+
+  window.ICE.isProjetoAtivo = isProjetoAtivo;
+  window.ICE.obterProjetosAtivos = obterProjetosAtivos;
+
+  function obterConceitoPorNota(nota) {
+    const n = Number(nota || 0);
+    if (n >= 9.0) return 'Excelente (A)';
+    if (n >= 7.0) return 'Conforme (B)';
+    if (n >= 5.0) return 'Em Desenvolvimento (C)';
+    return 'Insuficiente (D)';
+  }
+
+  function classePillNota(nota) {
+    if (nota === null || nota === undefined || Number.isNaN(Number(nota))) return 'nota-pill-pendente';
+    const n = Number(nota);
+    if (n >= 8.0) return 'nota-pill-alta';
+    if (n >= 6.0) return 'nota-pill-media';
+    if (n >= 4.0) return 'nota-pill-atencao';
+    return 'nota-pill-baixa';
+  }
+
+  function formatarNotaBR(nota) {
+    if (nota === null || nota === undefined || Number.isNaN(Number(nota))) return '—';
+    return Number(nota).toFixed(1).replace('.', ',');
+  }
+
+  function classificarInstrumento(instStr) {
+    const s = String(instStr || '').toLowerCase();
+    if (s.startsWith('a1') || s.includes('conceitual')) return { grupo: 'A1', chave: 'a1' };
+    if (s.startsWith('a3') || s.includes('artigo final') || s.includes('cotb') || s.includes('defesa')) return { grupo: 'A3', chave: 'a3' };
+    if (s.includes('checkpoint 1') || s.includes('cp1') || s.includes('cp 1')) return { grupo: 'A2', chave: 'cp1' };
+    if (s.includes('checkpoint 2') || s.includes('cp2') || s.includes('cp 2')) return { grupo: 'A2', chave: 'cp2' };
+    if (s.includes('checkpoint 3') || s.includes('cp3') || s.includes('cp 3')) return { grupo: 'A2', chave: 'cp3' };
+    return { grupo: 'A2', chave: 'a2_outro' };
+  }
+
+  function calcularResumoNotasProjeto(projetoId) {
+    const avals = (window.ICE.avaliacoes || []).filter(a => Number(a.projetoId) === Number(projetoId));
+    let a1 = null;
+    let cp1 = null;
+    let cp2 = null;
+    let cp3 = null;
+    let a3 = null;
+    const notasA2 = [];
+
+    avals.forEach(a => {
+      const nota = Number(a.nota);
+      if (Number.isNaN(nota)) return;
+      const cls = classificarInstrumento(a.instrumento);
+      if (cls.chave === 'a1') a1 = nota;
+      else if (cls.chave === 'cp1') { cp1 = nota; notasA2.push(nota); }
+      else if (cls.chave === 'cp2') { cp2 = nota; notasA2.push(nota); }
+      else if (cls.chave === 'cp3') { cp3 = nota; notasA2.push(nota); }
+      else if (cls.chave === 'a3') a3 = nota;
+      else if (cls.grupo === 'A2') notasA2.push(nota);
+    });
+
+    const a2 = notasA2.length > 0
+      ? Math.round((notasA2.reduce((acc, v) => acc + v, 0) / notasA2.length) * 10) / 10
+      : null;
+
+    let somaPonderada = 0;
+    let somaPesos = 0;
+    if (a1 !== null) { somaPonderada += a1 * 0.20; somaPesos += 0.20; }
+    if (a2 !== null) { somaPonderada += a2 * 0.35; somaPesos += 0.35; }
+    if (a3 !== null) { somaPonderada += a3 * 0.45; somaPesos += 0.45; }
+
+    const completo = (a1 !== null && a2 !== null && a3 !== null);
+    const mf = somaPesos > 0
+      ? Math.round(((completo ? somaPonderada : (somaPonderada / somaPesos)) + 1e-9) * 10) / 10
+      : null;
+
+    return {
+      a1,
+      cp1,
+      cp2,
+      cp3,
+      a2,
+      a3,
+      mf,
+      completo,
+      totalAvaliacoes: avals.length
+    };
+  }
+
+  function mesclarAvaliacoes(locais, remotos) {
+    const mapa = new Map();
+    const chaveDe = (a) => `${Number(a.projetoId)}::${String(a.instrumento || '').trim()}`;
+
+    (locais || []).forEach(a => {
+      if (!a || !a.projetoId) return;
+      mapa.set(chaveDe(a), { ...a });
+    });
+
+    (remotos || []).forEach(r => {
+      if (!r || !r.projetoId) return;
+      const k = chaveDe(r);
+      const prev = mapa.get(k);
+      mapa.set(k, {
+        ...(prev || {}),
+        ...r,
+        dimensoes: r.dimensoes || (prev ? prev.dimensoes : null),
+        conceito: r.conceito || (prev ? prev.conceito : obterConceitoPorNota(r.nota)),
+        linkEvidencia: r.linkEvidencia || (prev ? prev.linkEvidencia : '')
+      });
+    });
+
+    return Array.from(mapa.values());
+  }
+
+  function salvarAvaliacoesLocalmente() {
+    try {
+      localStorage.setItem(STORAGE_KEY_AVALIACOES, JSON.stringify(window.ICE.avaliacoes || []));
+    } catch (e) {
+      console.error('Erro ao salvar avaliações no localStorage:', e);
+    }
+  }
 
   // Função utilitária para sanitização e escape contra XSS
   function escapeHtml(str) {
@@ -385,8 +637,27 @@
     carregarProjetos();
     inicializarAuth();
     renderizarVitrineTemas('todos');
+    renderizarProjetosAtivos();
     renderizarCards();
     renderizarMural();
+    renderizarPainelNotas();
+
+    // Sincronizar rótulo do botão de recolher/expandir temáticas
+    const collapseTemas = document.getElementById('collapseTemasInspiradores');
+    if (collapseTemas) {
+      collapseTemas.addEventListener('shown.bs.collapse', () => {
+        const txt = document.getElementById('toggle-temas-text');
+        const ico = document.getElementById('toggle-temas-icon');
+        if (txt) txt.textContent = 'Recolher Temáticas';
+        if (ico) ico.className = 'bi bi-chevron-up';
+      });
+      collapseTemas.addEventListener('hidden.bs.collapse', () => {
+        const txt = document.getElementById('toggle-temas-text');
+        const ico = document.getElementById('toggle-temas-icon');
+        if (txt) txt.textContent = 'Expandir Temáticas (15)';
+        if (ico) ico.className = 'bi bi-chevron-down';
+      });
+    }
 
     // Sincronização periódica em segundo plano (padrão ProgWeb 2 a cada 25s)
     const intervalMs = (window.ICE.config && window.ICE.config.syncIntervalMs) || 25000;
@@ -404,17 +675,22 @@
         const dados = await resp.json();
         if (dados && dados.ok) {
           if (Array.isArray(dados.projetos) && dados.projetos.length > 0) {
-            const strAtual = JSON.stringify(window.ICE.projetos.map(p => ({ id: p.id, cp: p.checkpoint, ov: p.overleaf })));
-            const strNovo = JSON.stringify(dados.projetos.map(p => ({ id: p.id, cp: p.checkpoint, ov: p.overleaf })));
+            const projetosProcessados = aplicarStatusOverrides(dados.projetos);
+            const strAtual = JSON.stringify(window.ICE.projetos.map(p => ({ id: p.id, cp: p.checkpoint, ov: p.overleaf, st: p.status, av: p.avancos })));
+            const strNovo = JSON.stringify(projetosProcessados.map(p => ({ id: p.id, cp: p.checkpoint, ov: p.overleaf, st: p.status, av: p.avancos })));
             if (strAtual !== strNovo) {
-              window.ICE.projetos = dados.projetos;
+              window.ICE.projetos = projetosProcessados;
               salvarProjetosLocalmente();
+              renderizarProjetosAtivos();
               renderizarCards();
+              renderizarPainelNotas();
             }
           }
           if (Array.isArray(dados.avaliacoes)) {
-            window.ICE.avaliacoes = dados.avaliacoes;
-            try { localStorage.setItem('ice_avaliacoes_2026_2', JSON.stringify(dados.avaliacoes)); } catch (e) {}
+            window.ICE.avaliacoes = mesclarAvaliacoes(window.ICE.avaliacoes, dados.avaliacoes);
+            salvarAvaliacoesLocalmente();
+            renderizarProjetosAtivos();
+            renderizarPainelNotas();
           }
           if (Array.isArray(dados.recados) && dados.recados.length > 0) {
             const merged = mergeRecados(window.ICE.recados, dados.recados);
@@ -462,13 +738,13 @@
           const tit = String(p.titulo || '');
           return !integ.includes('Estudante') && !tit.includes('Análise de Dados de Turismo e Sazonalidade') && !tit.includes('Auditoria de Acessibilidade Digital (WCAG) em Portais Públicos da AMUREL');
         });
-        window.ICE.projetos = parsed;
+        window.ICE.projetos = aplicarStatusOverrides(parsed);
         salvarProjetosLocalmente();
       } else {
         window.ICE.projetos = [];
       }
 
-      const avalSalvas = localStorage.getItem('ice_avaliacoes_2026_2');
+      const avalSalvas = localStorage.getItem(STORAGE_KEY_AVALIACOES);
       if (avalSalvas) {
         window.ICE.avaliacoes = JSON.parse(avalSalvas);
       } else {
@@ -489,8 +765,10 @@
       window.ICE.recados = [...RECADOS_INICIAIS];
     }
 
+    renderizarProjetosAtivos();
     renderizarCards();
     renderizarMural();
+    renderizarPainelNotas();
     if (window.ICE.usuario && window.ICE.usuario.papel === 'docente') {
       renderizarPainelDocente();
     }
@@ -504,13 +782,14 @@
           const dados = await resp.json();
           if (dados && dados.ok) {
             if (Array.isArray(dados.projetos)) {
-              window.ICE.projetos = dados.projetos;
+              window.ICE.projetos = aplicarStatusOverrides(dados.projetos);
               salvarProjetosLocalmente();
+              renderizarProjetosAtivos();
               renderizarCards();
             }
             if (Array.isArray(dados.avaliacoes)) {
-              window.ICE.avaliacoes = dados.avaliacoes;
-              try { localStorage.setItem('ice_avaliacoes_2026_2', JSON.stringify(dados.avaliacoes)); } catch (e) {}
+              window.ICE.avaliacoes = mesclarAvaliacoes(window.ICE.avaliacoes, dados.avaliacoes);
+              salvarAvaliacoesLocalmente();
             }
             if (Array.isArray(dados.recados) && dados.recados.length > 0) {
               window.ICE.recados = mergeRecados(window.ICE.recados, dados.recados);
@@ -527,6 +806,8 @@
               });
               salvarDocentesLocal(mesclados);
             }
+            renderizarProjetosAtivos();
+            renderizarPainelNotas();
             if (window.ICE.usuario && window.ICE.usuario.papel === 'docente') {
               renderizarPainelDocente();
             }
@@ -542,6 +823,7 @@
       atualizarBadgeConexao('demonstracao');
     }
   }
+  window.ICE.carregarProjetos = carregarProjetos;
 
   function salvarProjetosLocalmente() {
     try {
@@ -571,22 +853,25 @@
     }
     if (!el) return;
 
-    if (modo === 'online') {
-      el.className = 'badge bg-success-subtle text-success border border-success border-opacity-25 ms-2';
-      el.innerHTML = '<i class="bi bi-cloud-check-fill me-1"></i>Nuvem IFSC Conectada';
-      el.title = 'Sincronizado em tempo real com a planilha oficial do Google Sheets';
-    } else if (modo === 'sincronizando') {
-      el.className = 'badge bg-warning-subtle text-warning border border-warning border-opacity-25 ms-2';
-      el.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" style="width:0.75rem;height:0.75rem;"></span>Sincronizando...';
-    } else if (modo === 'offline') {
-      el.className = 'badge bg-secondary-subtle text-secondary border border-secondary border-opacity-25 ms-2';
-      el.innerHTML = '<i class="bi bi-cloud-slash me-1"></i>Offline / Cache';
-      el.title = 'Operando com cópia local em cache';
-    } else {
-      el.className = 'badge bg-info-subtle text-info border border-info border-opacity-25 ms-2';
-      el.innerHTML = '<i class="bi bi-hdd-network me-1"></i>Modo Local';
-      el.title = 'Persistência no navegador (para sincronizar em nuvem, implante o Apps Script e adicione apiUrl)';
-    }
+    const alvos = [el, document.getElementById('ice-sync-status-ativos')].filter(Boolean);
+    alvos.forEach(target => {
+      if (modo === 'online') {
+        target.className = 'badge bg-success-subtle text-success border border-success border-opacity-25 ms-1';
+        target.innerHTML = '<i class="bi bi-cloud-check-fill me-1"></i>Nuvem IFSC Conectada';
+        target.title = 'Sincronizado em tempo real com a planilha oficial do Google Sheets';
+      } else if (modo === 'sincronizando') {
+        target.className = 'badge bg-warning-subtle text-warning border border-warning border-opacity-25 ms-1';
+        target.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" style="width:0.75rem;height:0.75rem;"></span>Sincronizando...';
+      } else if (modo === 'offline') {
+        target.className = 'badge bg-secondary-subtle text-secondary border border-secondary border-opacity-25 ms-1';
+        target.innerHTML = '<i class="bi bi-cloud-slash me-1"></i>Offline / Cache';
+        target.title = 'Operando com cópia local em cache';
+      } else {
+        target.className = 'badge bg-info-subtle text-info border border-info border-opacity-25 ms-1';
+        target.innerHTML = '<i class="bi bi-hdd-network me-1"></i>Modo Local';
+        target.title = 'Persistência no navegador (para sincronizar em nuvem, implante o Apps Script e adicione apiUrl)';
+      }
+    });
   }
 
   // ==========================================
@@ -671,7 +956,9 @@
       };
 
       atualizarUiUsuario();
+      renderizarProjetosAtivos();
       renderizarCards();
+      renderizarPainelNotas();
       mostrarToast(`Bem-vindo(a), ${nome}!`);
     } catch (e) {
       console.error('Erro ao decodificar JWT:', e);
@@ -722,7 +1009,9 @@
     }
 
     renderizarBotaoLoginGoogle();
+    renderizarProjetosAtivos();
     renderizarCards();
+    renderizarPainelNotas();
     mostrarToast('Você saiu da sua conta.');
   };
 
@@ -734,7 +1023,9 @@
     const papel = isDocenteEmail(emailLower) ? 'docente' : 'aluno';
     window.ICE.usuario = { email: emailLower, nome, picture: '', papel };
     atualizarUiUsuario();
+    renderizarProjetosAtivos();
     renderizarCards();
+    renderizarPainelNotas();
     mostrarToast(`Conectado como ${nome} (${papel})`);
   };
 
@@ -838,12 +1129,253 @@
     }
   }
 
+  // ==========================================
+  // GUIA 4: PROJETOS ATIVOS (APENAS GRUPOS ATIVOS)
+  // ==========================================
+  function renderizarProjetosAtivos() {
+    const container = document.getElementById('projetos-ativos-container');
+    const todosAtivos = obterProjetosAtivos();
+
+    // Atualiza badge na barra de navegação superior
+    const navBadge = document.getElementById('nav-badge-projetos-ativos');
+    if (navBadge) navBadge.textContent = String(todosAtivos.length);
+
+    const badgeTotalAtivos = document.getElementById('projetos-ativos-badge-total');
+    if (badgeTotalAtivos) {
+      badgeTotalAtivos.textContent = `${todosAtivos.length} grupo(s) ativo(s)`;
+    }
+
+    // Atualiza KPIs rápidos
+    const totalOverleaf = todosAtivos.filter(p => p.overleaf && p.overleaf.includes('http')).length;
+    const totalAvaliados = todosAtivos.filter(p => calcularResumoNotasProjeto(p.id).totalAvaliacoes > 0).length;
+    const progressoMedio = todosAtivos.length > 0
+      ? Math.round(todosAtivos.reduce((acc, p) => {
+          let pr = p.progresso || 25;
+          if (p.checkpoint && p.checkpoint.includes('4')) pr = 100;
+          else if (p.checkpoint && p.checkpoint.includes('3')) pr = Math.max(pr, 75);
+          else if (p.checkpoint && p.checkpoint.includes('2')) pr = Math.max(pr, 50);
+          return acc + pr;
+        }, 0) / todosAtivos.length)
+      : 0;
+
+    const elKpiTotal = document.getElementById('kpi-ativos-total');
+    const elKpiOverleaf = document.getElementById('kpi-ativos-overleaf');
+    const elKpiAval = document.getElementById('kpi-ativos-avaliados');
+    const elKpiProg = document.getElementById('kpi-ativos-progresso');
+
+    if (elKpiTotal) elKpiTotal.textContent = String(todosAtivos.length);
+    if (elKpiOverleaf) elKpiOverleaf.textContent = `${totalOverleaf}/${todosAtivos.length}`;
+    if (elKpiAval) elKpiAval.textContent = `${totalAvaliados}/${todosAtivos.length}`;
+    if (elKpiProg) elKpiProg.textContent = `${progressoMedio}%`;
+
+    if (!container) return;
+
+    const user = window.ICE.usuario;
+    const isDocente = !!(user && user.papel === 'docente');
+
+    // Aplica filtros da barra superior
+    const elBusca = document.getElementById('filtro-ativos-busca');
+    const elTrilha = document.getElementById('filtro-ativos-trilha');
+    const elCp = document.getElementById('filtro-ativos-cp');
+    const elSemOv = document.getElementById('filtro-ativos-sem-overleaf');
+    const busca = (elBusca ? elBusca.value : '').trim().toLowerCase();
+    const filtroTrilha = elTrilha ? elTrilha.value : 'todas';
+    const filtroCp = elCp ? elCp.value : 'todos';
+    const apenasSemOverleaf = !!(elSemOv && elSemOv.checked);
+
+    const filtrados = todosAtivos.filter(p => {
+      if (busca) {
+        const alvo = `${p.id} ${p.titulo || ''} ${p.integrantes || ''} ${p.objetivo || ''} ${p.avancos || ''}`.toLowerCase();
+        if (!alvo.includes(busca)) return false;
+      }
+      if (filtroTrilha !== 'todas' && !(p.trilha || '').includes(filtroTrilha)) return false;
+      if (filtroCp !== 'todos' && !(p.checkpoint || '').includes(filtroCp)) return false;
+      if (apenasSemOverleaf && p.overleaf && p.overleaf.includes('http')) return false;
+      return true;
+    });
+
+    if (todosAtivos.length === 0) {
+      container.innerHTML = `
+        <div class="col-12">
+          <div class="section-card text-center py-5">
+            <div class="p-3 bg-success-subtle text-success rounded-circle d-inline-flex mb-3">
+              <i class="bi bi-rocket-takeoff fs-2"></i>
+            </div>
+            <h5 class="h6 font-title fw-bold text-main mb-1">Nenhum projeto ativo cadastrado ainda</h5>
+            <p class="text-muted small mb-3" style="max-width: 480px; margin: 0 auto;">
+              Assim que as duplas forem cadastradas ou ativadas, os cards aparecerão aqui para atualização contínua e avaliação das entregas.
+            </p>
+            <button type="button" class="btn btn-sm btn-success fw-bold" onclick="ICE.abrirModalCadastro()">
+              <i class="bi bi-plus-lg me-1"></i> Cadastrar Primeiro Projeto Ativo
+            </button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    if (filtrados.length === 0) {
+      container.innerHTML = `
+        <div class="col-12">
+          <div class="section-card text-center py-4">
+            <i class="bi bi-funnel fs-3 text-muted d-block mb-2"></i>
+            <h6 class="font-title fw-bold text-main mb-1">Nenhum grupo ativo corresponde aos filtros aplicados</h6>
+            <p class="text-muted small mb-0">Limpe a busca ou ajuste os filtros acima para visualizar todos os ${todosAtivos.length} grupos ativos.</p>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = filtrados.map(p => {
+      const isMembro = user && p.emails && p.emails.some(e => e.toLowerCase() === user.email);
+      const podeEditar = isDocente || isMembro;
+      const configTrilha = obterConfigTrilha(p);
+      const resumoNotas = calcularResumoNotasProjeto(p.id);
+
+      let cpClass = 'badge-cp-1';
+      let progresso = p.progresso || 25;
+      if (p.checkpoint && p.checkpoint.includes('2')) {
+        cpClass = 'badge-cp-2';
+        progresso = Math.max(progresso, 50);
+      } else if (p.checkpoint && p.checkpoint.includes('3')) {
+        cpClass = 'badge-cp-3';
+        progresso = Math.max(progresso, 75);
+      } else if (p.checkpoint && p.checkpoint.includes('4')) {
+        cpClass = 'badge-cp-4';
+        progresso = 100;
+      }
+
+      const notasChips = [];
+      if (resumoNotas.a1 !== null) notasChips.push(`<span class="nota-pill ${classePillNota(resumoNotas.a1)}" style="font-size:0.7rem;padding:0.12rem 0.4rem;">A1: ${formatarNotaBR(resumoNotas.a1)}</span>`);
+      if (resumoNotas.a2 !== null) notasChips.push(`<span class="nota-pill ${classePillNota(resumoNotas.a2)}" style="font-size:0.7rem;padding:0.12rem 0.4rem;">A2: ${formatarNotaBR(resumoNotas.a2)}</span>`);
+      if (resumoNotas.a3 !== null) notasChips.push(`<span class="nota-pill ${classePillNota(resumoNotas.a3)}" style="font-size:0.7rem;padding:0.12rem 0.4rem;">A3: ${formatarNotaBR(resumoNotas.a3)}</span>`);
+      if (resumoNotas.mf !== null) notasChips.push(`<span class="badge bg-success text-white" style="font-size:0.7rem;">MF${resumoNotas.completo ? '' : ' parcial'}: ${formatarNotaBR(resumoNotas.mf)}</span>`);
+
+      return `
+        <div class="col-md-6 col-xl-4" id="card-ativo-${p.id}">
+          <div class="pedagogical-card featured-${configTrilha.cor} h-100">
+            <!-- TOPO DO CARD -->
+            <div class="pedagogical-card-top">
+              <div class="pedagogical-icon ${configTrilha.cor}">
+                <i class="bi ${configTrilha.icone}"></i>
+              </div>
+              <div class="flex-grow-1" style="min-width: 0;">
+                <div class="d-flex align-items-center justify-content-between gap-1 mb-1 flex-wrap">
+                  <span class="pedagogical-badge ${configTrilha.cor} mb-0">#${p.id} • ${configTrilha.sigla}</span>
+                  <span class="badge ${cpClass} small">${escapeHtml(p.checkpoint ? p.checkpoint.split(':')[0] : 'CP 1')}</span>
+                </div>
+                <h4 class="text-truncate-2 mb-0" title="${escapeHtml(p.titulo)}">${escapeHtml(p.titulo)}</h4>
+              </div>
+            </div>
+
+            <!-- INTEGRANTES, OBJETIVO E AVANÇOS -->
+            <div class="mb-2">
+              <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                <div class="d-flex align-items-center gap-1 text-main small fw-bold text-truncate" title="${escapeHtml(p.integrantes)}">
+                  <i class="bi bi-people-fill text-success"></i>
+                  <span class="text-truncate">${escapeHtml(p.integrantes)}</span>
+                </div>
+                <span class="badge bg-body border text-muted flex-shrink-0" style="font-size:0.68rem;">
+                  <i class="bi bi-envelope me-1"></i>${(p.emails || []).length}
+                </span>
+              </div>
+              <p class="text-muted small mb-2 text-truncate-2" style="font-size: 0.78rem; line-height: 1.4;" title="${escapeHtml(p.objetivo || '')}">
+                ${escapeHtml(p.objetivo || 'Objetivo da pesquisa em definição.')}
+              </p>
+
+              <!-- Últimos Avanços -->
+              <div class="avancos-box mb-2">
+                <strong class="d-block text-main" style="font-size: 0.72rem;">
+                  <i class="bi bi-journal-check text-success me-1"></i>Últimos Avanços:
+                </strong>
+                <span class="text-truncate-2 d-block" title="${escapeHtml(p.avancos || '')}">${escapeHtml(p.avancos || 'Sem registro de avanço recente.')}</span>
+              </div>
+
+              <!-- Resumo de Notas do Grupo -->
+              <div class="d-flex align-items-center gap-1 flex-wrap mt-2">
+                ${notasChips.length > 0
+                  ? notasChips.join('')
+                  : `<span class="badge bg-body border text-muted" style="font-size:0.68rem;"><i class="bi bi-award me-1"></i>Aguardando 1ª avaliação</span>`
+                }
+              </div>
+            </div>
+
+            <!-- BARRA DE PROGRESSO -->
+            <div class="my-2">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <small class="text-muted" style="font-size: 0.72rem;">${escapeHtml(p.checkpoint || 'Checkpoint 1')}</small>
+                <strong class="small text-main" style="font-size: 0.72rem;">${progresso}%</strong>
+              </div>
+              <div class="progress" style="height: 6px; border-radius: 999px;">
+                <div class="progress-bar bg-${configTrilha.cor === 'amber' ? 'warning' : (configTrilha.cor === 'purple' ? 'purple' : (configTrilha.cor === 'blue' ? 'info' : 'success'))}" style="width: ${progresso}%;"></div>
+              </div>
+            </div>
+
+            <!-- RODAPÉ COM LINKS E AÇÕES -->
+            <div class="pedagogical-card-footer">
+              <div class="pedagogical-actions-group">
+                ${p.overleaf && p.overleaf.includes('http') ? `
+                  <a href="${escapeHtml(p.overleaf)}" target="_blank" rel="noopener noreferrer" class="btn-card-action btn-pdf" title="Abrir Artigo no Overleaf">
+                    <i class="bi bi-file-earmark-text-fill"></i> Overleaf
+                  </a>
+                ` : `
+                  <span class="badge bg-danger-subtle text-danger border border-danger border-opacity-25" style="font-size: 0.7rem; padding: 0.32rem 0.45rem;" title="Link do Overleaf ainda não cadastrado">
+                    <i class="bi bi-exclamation-circle me-1"></i> Sem Overleaf
+                  </span>
+                `}
+
+                ${p.github && p.github.includes('http') ? `
+                  <a href="${escapeHtml(p.github)}" target="_blank" rel="noopener noreferrer" class="btn-card-action" title="Abrir Repositório GitHub / Colab">
+                    <i class="bi bi-github"></i>
+                  </a>
+                ` : ''}
+
+                <button type="button" class="btn-card-action" onclick="ICE.abrirModalDetalhes(${p.id})" title="Ver ficha completa">
+                  <i class="bi bi-eye text-secondary"></i>
+                </button>
+
+                <button type="button" class="btn-card-action" onclick="ICE.abrirModalNovoRecado(${p.id})" title="Enviar recado / demanda para esta equipe">
+                  <i class="bi bi-chat-left-text text-primary"></i>
+                </button>
+
+                ${isDocente ? `
+                  <button type="button" class="btn-card-action btn-blue docente-only" onclick="ICE.abrirModalAvaliarRubrica(${p.id})" title="Avaliar entregas e lançar nota por rubrica">
+                    <i class="bi bi-award-fill"></i> Avaliar
+                  </button>
+                ` : ''}
+
+                ${podeEditar ? `
+                  <button type="button" class="btn-card-action btn-primary-action ms-auto" onclick="ICE.abrirModalEditar(${p.id})" title="Alimentar / atualizar informações deste projeto">
+                    <i class="bi bi-pencil-square"></i> Alimentar Ficha
+                  </button>
+                ` : `
+                  <button type="button" class="btn-card-action ms-auto" onclick="ICE.abrirModalDetalhes(${p.id})">
+                    <i class="bi bi-eye"></i> Detalhes
+                  </button>
+                `}
+
+                ${isDocente ? `
+                  <button type="button" class="btn-card-action docente-only" onclick="ICE.alternarStatusProjeto(${p.id})" title="Arquivar / retirar dos grupos ativos">
+                    <i class="bi bi-archive text-warning"></i>
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+  window.ICE.renderizarProjetosAtivos = renderizarProjetosAtivos;
+
   function renderizarCards() {
     const container = document.getElementById('teams-container');
     if (!container) return;
 
     const user = window.ICE.usuario;
     const isDocente = user && user.papel === 'docente';
+    const projetosAtivos = obterProjetosAtivos();
 
     // Card Pedagógico reutilizável de Adicionar Nova Proposta / Cadastrar Dupla
     const cardCadastrarNovo = `
@@ -885,20 +1417,20 @@
       </div>
     `;
 
-    // Se não houver equipes cadastradas ainda, exibe empty-state amigável
-    if (!window.ICE.projetos || window.ICE.projetos.length === 0) {
+    // Se não houver equipes ativas cadastradas ainda, exibe empty-state amigável
+    if (!projetosAtivos || projetosAtivos.length === 0) {
       container.innerHTML = `
         <div class="col-lg-8">
           <div class="p-4 rounded-3 text-center border bg-surface h-100 d-flex flex-column justify-content-center align-items-center" style="border: 2px dashed var(--border-color, #cbd5e1) !important;">
             <div class="p-3 bg-success-subtle text-success rounded-circle d-inline-flex mb-3">
               <i class="bi bi-clipboard2-check fs-2"></i>
             </div>
-            <h5 class="h6 font-title fw-bold text-main mb-1">Aguardando Candidaturas das Equipes</h5>
+            <h5 class="h6 font-title fw-bold text-main mb-1">Aguardando Candidaturas das Equipes Ativas</h5>
             <p class="text-muted small mb-3" style="max-width: 480px; line-height: 1.5;">
-              Os artigos em andamento aparecerão aqui assim que as duplas se candidatarem a um dos <strong>temas inspiradores</strong> disponíveis acima ou submeterem uma nova proposta autoral.
+              Os grupos ativos em andamento aparecerão aqui. Caso precise consultar as 15 temáticas de referência, expanda o <strong>Banco de Temas</strong> acima.
             </p>
-            <button class="btn btn-sm btn-outline-success" onclick="document.getElementById('secao-temas-inspiracao').scrollIntoView({ behavior: 'smooth' })">
-              <i class="bi bi-lightbulb-fill me-1"></i> Explorar Temas Disponíveis para Candidatura
+            <button class="btn btn-sm btn-outline-success" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTemasInspiradores">
+              <i class="bi bi-lightbulb-fill me-1"></i> Expandir Banco de Temas (15)
             </button>
           </div>
         </div>
@@ -907,13 +1439,13 @@
         </div>
       `;
       const badgeTotal = document.getElementById('total-equipes-badge');
-      if (badgeTotal) badgeTotal.textContent = '0 equipes cadastradas';
+      if (badgeTotal) badgeTotal.textContent = '0 grupos ativos';
       return;
     }
 
     let html = '';
 
-    window.ICE.projetos.forEach(p => {
+    projetosAtivos.forEach(p => {
       const isMembro = user && p.emails && p.emails.some(e => e.toLowerCase() === user.email);
       const podeEditar = isDocente || isMembro;
       const configTrilha = obterConfigTrilha(p);
@@ -943,9 +1475,9 @@
               <div class="flex-grow-1 text-truncate">
                 <div class="d-flex align-items-center justify-content-between gap-1 mb-1">
                   <span class="pedagogical-badge ${configTrilha.cor}">#${p.id} • ${configTrilha.sigla}</span>
-                  <span class="badge ${cpClass} small">${p.checkpoint ? p.checkpoint.split(':')[0] : 'CP 1'}</span>
+                  <span class="badge ${cpClass} small">${escapeHtml(p.checkpoint ? p.checkpoint.split(':')[0] : 'CP 1')}</span>
                 </div>
-                <h4 class="text-truncate-2 mb-0" title="${p.titulo}">${p.titulo}</h4>
+                <h4 class="text-truncate-2 mb-0" title="${escapeHtml(p.titulo)}">${escapeHtml(p.titulo)}</h4>
               </div>
             </div>
 
@@ -958,10 +1490,10 @@
             <div class="mb-2">
               <div class="d-flex align-items-center gap-1.5 text-main small fw-bold mb-1">
                 <i class="bi bi-people-fill text-success"></i>
-                <span class="text-truncate" title="${p.integrantes}">${p.integrantes}</span>
+                <span class="text-truncate" title="${escapeHtml(p.integrantes)}">${escapeHtml(p.integrantes)}</span>
               </div>
-              <p class="text-muted small mb-0 text-truncate-2" style="font-size: 0.78rem; line-height: 1.4;" title="${p.objetivo || ''}">
-                ${p.objetivo || 'Objetivo da pesquisa em definição.'}
+              <p class="text-muted small mb-0 text-truncate-2" style="font-size: 0.78rem; line-height: 1.4;" title="${escapeHtml(p.objetivo || '')}">
+                ${escapeHtml(p.objetivo || 'Objetivo da pesquisa em definição.')}
               </p>
             </div>
 
@@ -980,12 +1512,12 @@
             <div class="pedagogical-card-footer">
               <div class="pedagogical-deliverable">
                 <i class="bi bi-geo-alt-fill text-${configTrilha.cor === 'amber' ? 'warning' : configTrilha.cor}"></i>
-                <span class="text-truncate"><strong>Status:</strong> ${p.checkpoint || 'Checkpoint 1'}</span>
+                <span class="text-truncate"><strong>Status:</strong> ${escapeHtml(p.checkpoint || 'Checkpoint 1')}</span>
               </div>
 
               <div class="pedagogical-actions-group">
-                ${p.overleaf ? `
-                  <a href="${p.overleaf}" target="_blank" class="btn-card-action btn-pdf" title="Abrir Artigo no Overleaf">
+                ${p.overleaf && p.overleaf.includes('http') ? `
+                  <a href="${escapeHtml(p.overleaf)}" target="_blank" class="btn-card-action btn-pdf" title="Abrir Artigo no Overleaf">
                     <i class="bi bi-file-earmark-text-fill"></i> Overleaf
                   </a>
                 ` : `
@@ -994,8 +1526,8 @@
                   </span>
                 `}
 
-                ${p.github ? `
-                  <a href="${p.github}" target="_blank" class="btn-card-action" title="Abrir Repositório GitHub">
+                ${p.github && p.github.includes('http') ? `
+                  <a href="${escapeHtml(p.github)}" target="_blank" class="btn-card-action" title="Abrir Repositório GitHub">
                     <i class="bi bi-github"></i>
                   </a>
                 ` : ''}
@@ -1014,6 +1546,9 @@
                   </button>
                 `}
                 ${isDocente ? `
+                  <button class="btn-card-action btn-blue docente-only ms-1" onclick="ICE.abrirModalAvaliarRubrica(${p.id})" title="Avaliar entregas / Dar nota (Docente)">
+                    <i class="bi bi-award-fill"></i>
+                  </button>
                   <button class="btn-card-action btn-pdf docente-only ms-1" onclick="ICE.confirmarExcluirProjeto(${p.id})" title="Excluir Candidatura (Docente)" style="background: rgba(220, 38, 38, 0.08); color: #dc2626; border-color: rgba(220, 38, 38, 0.25);">
                     <i class="bi bi-trash-fill"></i>
                   </button>
@@ -1025,24 +1560,21 @@
       `;
     });
 
-    // Card Pedagógico de Adicionar Proposta / Nova Dupla
-    html += `
-      <div class="col-md-6 col-lg-4">
-        ${cardCadastrarNovo}
-      </div>
-    `;
-
     container.innerHTML = html;
 
     const badgeTotal = document.getElementById('total-equipes-badge');
     if (badgeTotal) {
-      badgeTotal.textContent = `${window.ICE.projetos.length} equipe(s) em mentoria`;
+      const inativosQtd = (window.ICE.projetos || []).length - projetosAtivos.length;
+      badgeTotal.textContent = inativosQtd > 0
+        ? `${projetosAtivos.length} grupo(s) ativo(s) • ${inativosQtd} arquivado(s)`
+        : `${projetosAtivos.length} grupo(s) ativo(s) em mentoria`;
     }
 
     if (isDocente) {
       renderizarPainelDocente();
     }
   }
+  window.ICE.renderizarCards = renderizarCards;
 
   // ==========================================
   // VITRINE DE TEMAS INSPIRADORES (4 CARDS POR LINHA)
@@ -1334,8 +1866,15 @@
                     <input type="url" class="form-control form-control-ice" id="edit-github">
                   </div>
                   <div class="col-12">
-                    <label class="form-label-ice">Últimos Avanços / Registro</label>
-                    <input type="text" class="form-control form-control-ice" id="edit-avancos" placeholder="Descreva brevemente os últimos resultados alcançados...">
+                    <label class="form-label-ice">Últimos Avanços / Registro da Semana</label>
+                    <textarea class="form-control form-control-ice" id="edit-avancos" rows="2" placeholder="Descreva brevemente os últimos resultados, gráficos gerados ou entregas alcançadas..."></textarea>
+                  </div>
+                  <div class="col-12 docente-only">
+                    <label class="form-label-ice"><i class="bi bi-toggle-on text-success"></i> Situação do Grupo no Painel (Docente)</label>
+                    <select class="form-select form-select-ice" id="edit-status">
+                      <option value="ativo">Ativo — Em andamento (exibido em Projetos Ativos)</option>
+                      <option value="inativo">Arquivado / Inativo (oculto dos grupos ativos)</option>
+                    </select>
                   </div>
                 </div>
               </div>
@@ -1561,6 +2100,112 @@
           </div>
         </div>
       </div>
+
+      <!-- MODAL DE DETALHES DA FICHA DO PROJETO -->
+      <div class="modal fade modal-ice" id="modal-ice-detalhes" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title font-title fw-bold d-flex align-items-center gap-2" id="detalhes-modal-titulo">
+                <i class="bi bi-file-earmark-text text-success"></i> Detalhes do Projeto
+              </h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body" id="detalhes-modal-corpo">
+              <!-- Preenchido dinamicamente -->
+            </div>
+            <div class="modal-footer" id="detalhes-modal-rodape">
+              <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Fechar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL DE AVALIAÇÃO POR RUBRICAS (ESTILO PROJETO INTEGRADOR II) -->
+      <div class="modal fade modal-ice docente-only" id="modal-ice-rubrica" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+          <div class="modal-content">
+            <div class="modal-header">
+              <div>
+                <h5 class="modal-title font-title fw-bold d-flex align-items-center gap-2 mb-0">
+                  <i class="bi bi-award-fill text-success"></i> Avaliar Entrega do Grupo por Rubricas (4 Dimensões)
+                </h5>
+                <small class="text-muted">Selecione os níveis de cada dimensão ou ajuste a nota final manualmente (0,0 a 10,0).</small>
+              </div>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <form id="form-ice-rubrica" onsubmit="ICE.salvarAvaliacaoRubrica(event, false)">
+              <div class="modal-body">
+                <div class="row g-3 mb-3">
+                  <div class="col-md-6">
+                    <label class="form-label-ice"><i class="bi bi-people-fill text-success"></i> Grupo / Projeto Ativo *</label>
+                    <select class="form-select form-select-ice" id="rub-projeto-select" required onchange="ICE.aoMudarContextoRubrica()">
+                      <option value="">-- Selecione um grupo ativo --</option>
+                    </select>
+                    <small class="text-muted d-block mt-1" id="rub-emails-info" style="font-size: 0.74rem;"></small>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label-ice"><i class="bi bi-flag-fill text-primary"></i> Instrumento / Entrega Avaliada *</label>
+                    <select class="form-select form-select-ice" id="rub-instrumento-select" required onchange="ICE.aoMudarContextoRubrica()">
+                      <option value="A1 (Avaliação Conceitual)">A1: Avaliação Conceitual (Peso 20%)</option>
+                      <option value="A2 (Checkpoint 1: Tema & Lattes)">A2: Checkpoint 1 — Tema &amp; Lattes (Peso 35%)</option>
+                      <option value="A2 (Checkpoint 2: Dados no Colab & Overleaf)" selected>A2: Checkpoint 2 — Dados no Colab &amp; Overleaf (Peso 35%)</option>
+                      <option value="A2 (Checkpoint 3: Versão Preliminar)">A2: Checkpoint 3 — Versão Preliminar (Peso 35%)</option>
+                      <option value="A3 (Artigo Final COTB & Defesa)">A3: Artigo Final COTB &amp; Defesa Oral (Peso 45%)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- 4 DIMENSÕES INTERATIVAS DA RUBRICA -->
+                <div id="rub-dimensoes-container"></div>
+
+                <!-- TOTALIZADOR + AJUSTE FINO -->
+                <div class="rubrica-total-card mb-3">
+                  <div>
+                    <div class="small text-muted fw-bold text-uppercase" style="letter-spacing: 0.04em;">Nota Consolidada da Entrega</div>
+                    <div class="d-flex align-items-center gap-2 mt-1">
+                      <span class="fs-2 fw-bold font-title text-success" id="rub-nota-total">10,0</span>
+                      <span class="text-muted small fw-semibold">/ 10,0</span>
+                      <span class="badge bg-success-subtle text-success border border-success border-opacity-25 ms-2" id="rub-conceito-badge">Excelente (A)</span>
+                    </div>
+                  </div>
+                  <div class="d-flex align-items-center gap-2">
+                    <label for="rub-nota-manual" class="small text-muted fw-bold mb-0">Ajuste fino (opcional):</label>
+                    <input type="number" id="rub-nota-manual" class="form-control form-control-sm text-center fw-bold text-success" style="width: 84px;" min="0" max="10" step="0.1" value="10.0" oninput="ICE.aoDigitarNotaManualRubrica(this.value)">
+                  </div>
+                </div>
+
+                <div class="row g-3">
+                  <div class="col-md-5">
+                    <label class="form-label-ice"><i class="bi bi-link-45deg text-primary"></i> Link de Evidência (Overleaf / GitHub)</label>
+                    <input type="url" class="form-control form-control-ice" id="rub-link-evidencia" placeholder="https://www.overleaf.com/read/...">
+                  </div>
+                  <div class="col-md-7">
+                    <label class="form-label-ice"><i class="bi bi-chat-square-text text-success"></i> Parecer Formativo / Devolutiva para o Grupo *</label>
+                    <textarea class="form-control form-control-ice" id="rub-feedback" rows="3" required placeholder="Descreva os pontos fortes e as orientações de melhoria para a próxima etapa..."></textarea>
+                  </div>
+                </div>
+              </div>
+              <div class="modal-footer d-flex justify-content-between flex-wrap gap-2">
+                <div>
+                  <button type="button" class="btn btn-sm btn-outline-danger d-none" id="btn-excluir-rubrica" onclick="ICE.excluirAvaliacaoAtualModal()">
+                    <i class="bi bi-trash-fill me-1"></i> Excluir Avaliação
+                  </button>
+                </div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+                  <button type="submit" class="btn btn-outline-success fw-bold">
+                    <i class="bi bi-save me-1"></i> Salvar Nota
+                  </button>
+                  <button type="button" class="btn btn-success fw-bold" onclick="ICE.salvarAvaliacaoRubrica(null, true)">
+                    <i class="bi bi-send-fill me-1"></i> Salvar &amp; Notificar por E-mail
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
     `;
     document.body.appendChild(modalContainer);
   }
@@ -1648,7 +2293,9 @@
         if (resJson && resJson.ok && resJson.projeto) {
           window.ICE.projetos.push(resJson.projeto);
           salvarProjetosLocalmente();
+          renderizarProjetosAtivos();
           renderizarCards();
+          renderizarPainelNotas();
           mostrarToast(`✅ Proposta #${resJson.projeto.id} salva na planilha oficial! E-mail de confirmação enviado para a equipe e docentes.`);
           return;
         } else {
@@ -1662,7 +2309,9 @@
     // Fallback local se API não estiver configurada ou sem conexão
     window.ICE.projetos.push(novoProjeto);
     salvarProjetosLocalmente();
+    renderizarProjetosAtivos();
     renderizarCards();
+    renderizarPainelNotas();
     mostrarToast(`Proposta #${novoId} gravada localmente no dispositivo!`);
   };
 
@@ -1685,6 +2334,9 @@
     document.getElementById('edit-github').value = projeto.github || '';
     document.getElementById('edit-avancos').value = projeto.avancos || '';
 
+    const elStatus = document.getElementById('edit-status');
+    if (elStatus) elStatus.value = isProjetoAtivo(projeto) ? 'ativo' : 'inativo';
+
     const modalEl = document.getElementById('modal-ice-edicao');
     const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
     modal.show();
@@ -1698,6 +2350,10 @@
 
     const elInteg = document.getElementById('edit-integrantes');
     const elEmails = document.getElementById('edit-emails');
+    const elStatus = document.getElementById('edit-status');
+    const isDocente = !!(window.ICE.usuario && window.ICE.usuario.papel === 'docente');
+    const statusAtual = window.ICE.projetos[index].status || 'ativo';
+    const novoStatus = (isDocente && elStatus) ? elStatus.value : statusAtual;
 
     const dadosAtualizados = {
       id: id,
@@ -1709,8 +2365,13 @@
       objetivo: document.getElementById('edit-objetivo').value.trim(),
       overleaf: document.getElementById('edit-overleaf').value.trim(),
       github: document.getElementById('edit-github').value.trim(),
-      avancos: document.getElementById('edit-avancos').value.trim()
+      avancos: document.getElementById('edit-avancos').value.trim(),
+      status: novoStatus
     };
+
+    if (isDocente) {
+      salvarStatusOverride(id, novoStatus);
+    }
 
     // Fechar modal
     const modalEl = document.getElementById('modal-ice-edicao');
@@ -1734,11 +2395,18 @@
         });
         const resJson = await resp.json();
         if (resJson && resJson.ok && resJson.projeto) {
-          window.ICE.projetos[index] = { ...window.ICE.projetos[index], ...resJson.projeto };
+          window.ICE.projetos[index] = {
+            ...window.ICE.projetos[index],
+            ...resJson.projeto,
+            emails: dadosAtualizados.emails,
+            status: novoStatus
+          };
           salvarProjetosLocalmente();
+          renderizarProjetosAtivos();
           renderizarCards();
+          renderizarPainelNotas();
           renderizarPainelDocente();
-          mostrarToast(`✅ Ficha #${id} atualizada na planilha oficial! Notificações por e-mail enviadas.`);
+          mostrarToast(`✅ Ficha #${id} atualizada na planilha oficial!`);
           return;
         } else {
           console.warn('Resposta da API ao atualizar:', resJson);
@@ -1758,6 +2426,7 @@
     window.ICE.projetos[index].overleaf = dadosAtualizados.overleaf;
     window.ICE.projetos[index].github = dadosAtualizados.github;
     window.ICE.projetos[index].avancos = dadosAtualizados.avancos;
+    window.ICE.projetos[index].status = novoStatus;
 
     const cp = dadosAtualizados.checkpoint;
     if (cp.includes('1')) window.ICE.projetos[index].progresso = 25;
@@ -1766,15 +2435,142 @@
     else if (cp.includes('4')) window.ICE.projetos[index].progresso = 100;
 
     salvarProjetosLocalmente();
+    renderizarProjetosAtivos();
     renderizarCards();
+    renderizarPainelNotas();
     renderizarPainelDocente();
     mostrarToast(`Ficha #${id} atualizada localmente!`);
   };
 
+  window.ICE.alternarStatusProjeto = async function (id) {
+    const index = window.ICE.projetos.findIndex(p => p.id === id);
+    if (index === -1) return;
+
+    const p = window.ICE.projetos[index];
+    const eraAtivo = isProjetoAtivo(p);
+    const novoStatus = eraAtivo ? 'inativo' : 'ativo';
+    const acaoTexto = eraAtivo ? 'ARQUIVAR (retirar da lista de Projetos Ativos)' : 'REATIVAR (exibir novamente em Projetos Ativos)';
+
+    if (!confirm(`Deseja ${acaoTexto} o Projeto #${p.id} ("${p.titulo}")?`)) return;
+
+    window.ICE.projetos[index].status = novoStatus;
+    salvarStatusOverride(id, novoStatus);
+    salvarProjetosLocalmente();
+    renderizarProjetosAtivos();
+    renderizarCards();
+    renderizarPainelNotas();
+    renderizarPainelDocente();
+
+    if (window.ICE.config && window.ICE.config.apiUrl) {
+      try {
+        await chamarApiAppsScript('atualizarFicha', {
+          projeto: { id: p.id, status: novoStatus }
+        });
+      } catch (err) {
+        console.warn('Status atualizado localmente; sincronização remota pendente:', err);
+      }
+    }
+
+    mostrarToast(eraAtivo
+      ? `Projeto #${id} arquivado e ocultado dos grupos ativos.`
+      : `✅ Projeto #${id} reativado em Projetos Ativos!`);
+  };
+
   window.ICE.abrirModalDetalhes = function (id) {
-    const projeto = window.ICE.projetos.find(p => p.id === id);
-    if (!projeto) return;
-    alert(`Projeto #${projeto.id}: ${projeto.titulo}\n\nIntegrantes: ${projeto.integrantes}\nTrilha: ${projeto.trilha}\n\nObjetivo: ${projeto.objetivo}\n\nAvanços: ${projeto.avancos}`);
+    const p = window.ICE.projetos.find(proj => proj.id === id);
+    if (!p) return;
+
+    const modalEl = document.getElementById('modal-ice-detalhes');
+    if (!modalEl) {
+      alert(`Projeto #${p.id}: ${p.titulo}\n\nIntegrantes: ${p.integrantes}\nTrilha: ${p.trilha}\n\nObjetivo: ${p.objetivo}\n\nAvanços: ${p.avancos}`);
+      return;
+    }
+
+    const user = window.ICE.usuario;
+    const isDocente = !!(user && user.papel === 'docente');
+    const isMembro = !!(user && p.emails && p.emails.some(e => e.toLowerCase() === user.email));
+    const resumo = calcularResumoNotasProjeto(p.id);
+    const avalsProj = (window.ICE.avaliacoes || []).filter(a => Number(a.projetoId) === Number(p.id));
+
+    document.getElementById('detalhes-modal-titulo').innerHTML = `
+      <i class="bi bi-file-earmark-text text-success"></i> Projeto #${p.id} — Ficha Completa
+    `;
+
+    document.getElementById('detalhes-modal-corpo').innerHTML = `
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <span class="badge bg-success-subtle text-success border border-success border-opacity-25">${escapeHtml(p.trilha || 'Trilha')}</span>
+        <span class="badge bg-primary-subtle text-primary border border-primary border-opacity-25">${escapeHtml(p.checkpoint || 'Checkpoint 1')}</span>
+        <span class="badge ${isProjetoAtivo(p) ? 'bg-success text-white' : 'bg-secondary text-white'}">${isProjetoAtivo(p) ? 'Grupo Ativo' : 'Arquivado'}</span>
+      </div>
+      <h5 class="font-title fw-bold text-main mb-3">${escapeHtml(p.titulo)}</h5>
+
+      <div class="row g-3 mb-3">
+        <div class="col-md-6">
+          <div class="p-3 bg-body rounded-3 border h-100">
+            <div class="small fw-bold text-muted mb-1"><i class="bi bi-people-fill text-success me-1"></i>Integrantes</div>
+            <div class="fw-semibold text-main">${escapeHtml(p.integrantes || '—')}</div>
+            <div class="small text-muted font-code mt-1">${escapeHtml((p.emails || []).join(', ') || 'Sem e-mails cadastrados')}</div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="p-3 bg-body rounded-3 border h-100">
+            <div class="small fw-bold text-muted mb-1"><i class="bi bi-link-45deg text-primary me-1"></i>Links de Produção</div>
+            <div class="d-flex flex-wrap gap-2 mt-2">
+              ${p.overleaf && p.overleaf.includes('http')
+                ? `<a href="${escapeHtml(p.overleaf)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-danger"><i class="bi bi-file-earmark-text-fill me-1"></i>Abrir Overleaf</a>`
+                : `<span class="badge bg-danger-subtle text-danger">Overleaf não informado</span>`}
+              ${p.github && p.github.includes('http')
+                ? `<a href="${escapeHtml(p.github)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-dark"><i class="bi bi-github me-1"></i>Abrir GitHub</a>`
+                : `<span class="badge bg-secondary-subtle text-secondary">GitHub não informado</span>`}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-3 bg-body rounded-3 border mb-3">
+        <div class="small fw-bold text-muted mb-1"><i class="bi bi-bullseye text-warning me-1"></i>Questão de Pesquisa &amp; Objetivo</div>
+        <p class="small text-main mb-0">${escapeHtml(p.objetivo || 'Ainda não preenchido.')}</p>
+      </div>
+
+      <div class="avancos-box mb-3">
+        <strong class="d-block text-main mb-1"><i class="bi bi-journal-check text-success me-1"></i>Últimos Avanços Registrados</strong>
+        <span>${escapeHtml(p.avancos || 'Nenhum avanço registrado até o momento.')}</span>
+      </div>
+
+      <div class="p-3 bg-body rounded-3 border">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="small fw-bold text-muted"><i class="bi bi-award-fill text-success me-1"></i>Avaliações &amp; Notas Registradas (${avalsProj.length})</span>
+          ${resumo.mf !== null ? `<span class="badge bg-success">Média${resumo.completo ? ' Final' : ' Parcial'}: ${formatarNotaBR(resumo.mf)}</span>` : ''}
+        </div>
+        ${avalsProj.length === 0
+          ? `<div class="small text-muted">Nenhuma entrega avaliada ainda para este grupo.</div>`
+          : `<ul class="list-group list-group-flush small">
+              ${avalsProj.map(av => `
+                <li class="list-group-item px-0 bg-transparent d-flex justify-content-between align-items-start gap-2">
+                  <div>
+                    <strong class="text-main">${escapeHtml(av.instrumento)}</strong>
+                    <div class="text-muted">${escapeHtml(av.feedback || '')}</div>
+                  </div>
+                  <span class="nota-pill ${classePillNota(av.nota)}">${formatarNotaBR(av.nota)}</span>
+                </li>
+              `).join('')}
+            </ul>`
+        }
+      </div>
+    `;
+
+    document.getElementById('detalhes-modal-rodape').innerHTML = `
+      <div class="d-flex justify-content-between align-items-center w-100 flex-wrap gap-2">
+        <small class="text-muted">${(!isDocente && !isMembro) ? 'Faça login com o e-mail institucional da equipe para alimentar esta ficha.' : ''}</small>
+        <div class="d-flex gap-2">
+          ${isDocente ? `<button type="button" class="btn btn-sm btn-outline-primary" onclick="bootstrap.Modal.getInstance(document.getElementById('modal-ice-detalhes')).hide(); ICE.abrirModalAvaliarRubrica(${p.id});"><i class="bi bi-award-fill me-1"></i>Avaliar Grupo</button>` : ''}
+          ${(isDocente || isMembro) ? `<button type="button" class="btn btn-sm btn-success" onclick="bootstrap.Modal.getInstance(document.getElementById('modal-ice-detalhes')).hide(); ICE.abrirModalEditar(${p.id});"><i class="bi bi-pencil-square me-1"></i>Alimentar Ficha</button>` : ''}
+          <button type="button" class="btn btn-sm btn-light border" data-bs-dismiss="modal">Fechar</button>
+        </div>
+      </div>
+    `;
+
+    bootstrap.Modal.getOrCreateInstance(modalEl).show();
   };
 
   // ==========================================
@@ -1793,7 +2589,7 @@
       if (!window.ICE.projetos || window.ICE.projetos.length === 0) {
         tabelaProjetos.innerHTML = `
           <tr>
-            <td colspan="7" class="text-center text-muted py-4">
+            <td colspan="8" class="text-center text-muted py-4">
               <i class="bi bi-inbox fs-4 d-block mb-1"></i>
               Nenhuma equipe ou proposta cadastrada até o momento.
             </td>
@@ -1802,26 +2598,31 @@
       } else {
         let htmlP = '';
         window.ICE.projetos.forEach(p => {
+          const ativo = isProjetoAtivo(p);
           const emailsList = (p.emails || []).join(', ');
           const overleafLink = (p.overleaf && p.overleaf.includes('http'))
-            ? `<a href="${p.overleaf}" target="_blank" class="btn btn-xs btn-outline-success py-0 px-2 d-inline-flex align-items-center gap-1" style="font-size:0.75rem;"><i class="bi bi-file-earmark-text-fill"></i> Overleaf</a>`
+            ? `<a href="${escapeHtml(p.overleaf)}" target="_blank" class="btn btn-xs btn-outline-success py-0 px-2 d-inline-flex align-items-center gap-1" style="font-size:0.75rem;"><i class="bi bi-file-earmark-text-fill"></i> Overleaf</a>`
             : `<span class="badge bg-danger-subtle text-danger border border-danger border-opacity-25" style="font-size:0.72rem;"><i class="bi bi-exclamation-circle me-1"></i>Ausente</span>`;
 
-          const cpBadge = `<span class="badge bg-primary-subtle text-primary border border-primary border-opacity-25" style="font-size:0.72rem;">${p.checkpoint ? p.checkpoint.split(':')[0] : 'CP 1'}</span>`;
+          const cpBadge = `<span class="badge bg-primary-subtle text-primary border border-primary border-opacity-25" style="font-size:0.72rem;">${escapeHtml(p.checkpoint ? p.checkpoint.split(':')[0] : 'CP 1')}</span>`;
+          const statusBadge = ativo
+            ? `<span class="badge bg-success-subtle text-success border border-success border-opacity-25" style="font-size:0.72rem;"><i class="bi bi-check-circle-fill me-1"></i>Ativo</span>`
+            : `<span class="badge bg-secondary-subtle text-secondary border" style="font-size:0.72rem;"><i class="bi bi-archive me-1"></i>Arquivado</span>`;
 
           htmlP += `
-            <tr>
+            <tr class="${ativo ? '' : 'opacity-75'}">
               <td class="fw-bold text-muted">#${p.id}</td>
               <td>
-                <div class="fw-bold text-main" style="max-width:280px;line-height:1.3;">${p.titulo}</div>
-                <small class="text-muted d-block text-truncate" style="max-width:280px;">${p.objetivo || 'Sem objetivo cadastrado'}</small>
+                <div class="fw-bold text-main" style="max-width:260px;line-height:1.3;">${escapeHtml(p.titulo)}</div>
+                <small class="text-muted d-block text-truncate" style="max-width:260px;">${escapeHtml(p.objetivo || 'Sem objetivo cadastrado')}</small>
+              </td>
+              <td>${statusBadge}</td>
+              <td>
+                <span class="badge bg-secondary-subtle text-secondary small">${escapeHtml((p.trilha || '').split(':')[0])}</span>
               </td>
               <td>
-                <span class="badge bg-secondary-subtle text-secondary small">${(p.trilha || '').split(':')[0]}</span>
-              </td>
-              <td>
-                <div class="fw-bold"><i class="bi bi-people-fill text-success me-1"></i>${p.integrantes}</div>
-                <small class="text-muted text-truncate d-block" style="max-width:220px;" title="${emailsList}">${emailsList || 'Nenhum e-mail'}</small>
+                <div class="fw-bold"><i class="bi bi-people-fill text-success me-1"></i>${escapeHtml(p.integrantes)}</div>
+                <small class="text-muted text-truncate d-block" style="max-width:200px;" title="${escapeHtml(emailsList)}">${escapeHtml(emailsList || 'Nenhum e-mail')}</small>
               </td>
               <td>${overleafLink}</td>
               <td>
@@ -1835,11 +2636,14 @@
                   <button class="btn btn-outline-secondary py-1 px-2" onclick="ICE.abrirModalEditar(${p.id})" title="Editar Ficha / Integrantes">
                     <i class="bi bi-pencil-square"></i>
                   </button>
-                  <button class="btn btn-outline-success py-1 px-2" onclick="ICE.selecionarProjetoParaAvaliacao(${p.id})" title="Lançar Avaliação Formativa">
-                    <i class="bi bi-pen-fill"></i>
+                  <button class="btn btn-outline-success py-1 px-2" onclick="ICE.abrirModalAvaliarRubrica(${p.id})" title="Avaliar por Rubrica / Dar Nota">
+                    <i class="bi bi-award-fill"></i>
+                  </button>
+                  <button class="btn btn-outline-warning py-1 px-2" onclick="ICE.alternarStatusProjeto(${p.id})" title="${ativo ? 'Arquivar (retirar dos grupos ativos)' : 'Reativar grupo'}">
+                    <i class="bi ${ativo ? 'bi-archive' : 'bi-arrow-counterclockwise'}"></i>
                   </button>
                   ${(!p.overleaf || !p.overleaf.includes('http')) ? `
-                    <button class="btn btn-outline-warning py-1 px-2" onclick="ICE.cobrarOverleafIndividual(${p.id})" title="Cobrar Overleaf por E-mail">
+                    <button class="btn btn-outline-info py-1 px-2" onclick="ICE.cobrarOverleafIndividual(${p.id})" title="Cobrar Overleaf por E-mail">
                       <i class="bi bi-envelope-exclamation"></i>
                     </button>
                   ` : ''}
@@ -1855,13 +2659,14 @@
       }
     }
 
-    // 2. Select do Formulário de Avaliação
+    // 2. Select do Formulário de Avaliação (apenas grupos ativos!)
     if (selectProjetos) {
       const valorAtual = selectProjetos.value;
-      let optHtml = `<option value="">-- Selecione a Equipe / Artigo --</option>`;
-      (window.ICE.projetos || []).forEach(p => {
+      const ativos = obterProjetosAtivos();
+      let optHtml = `<option value="">-- Selecione um Grupo Ativo --</option>`;
+      ativos.forEach(p => {
         const titCurto = p.titulo.length > 40 ? p.titulo.substring(0, 37) + '...' : p.titulo;
-        optHtml += `<option value="${p.id}">#${p.id} • ${p.integrantes} (${titCurto})</option>`;
+        optHtml += `<option value="${p.id}">#${p.id} • ${escapeHtml(p.integrantes)} (${escapeHtml(titCurto)})</option>`;
       });
       selectProjetos.innerHTML = optHtml;
       if (valorAtual) selectProjetos.value = valorAtual;
@@ -2129,7 +2934,9 @@
         if (resJson && resJson.ok) {
           window.ICE.projetos = window.ICE.projetos.filter(p => p.id !== id);
           salvarProjetosLocalmente();
+          renderizarProjetosAtivos();
           renderizarCards();
+          renderizarPainelNotas();
           renderizarPainelDocente();
           mostrarToast(`✅ Candidatura #${id} excluída com sucesso!`);
           return;
@@ -2145,7 +2952,9 @@
     // Fallback local
     window.ICE.projetos = window.ICE.projetos.filter(p => p.id !== id);
     salvarProjetosLocalmente();
+    renderizarProjetosAtivos();
     renderizarCards();
+    renderizarPainelNotas();
     renderizarPainelDocente();
     mostrarToast(`Candidatura #${id} removida localmente!`);
   };
@@ -2174,35 +2983,31 @@
     const notificar = document.getElementById('aval-notificar-email').checked;
 
     const novaAval = {
-      id: 'AV-' + idProj + '-' + Date.now(),
+      id: 'AV-' + idProj + '-' + instrumento.replace(/[^a-zA-Z0-9]/g, ''),
       data: new Date().toLocaleDateString('pt-BR'),
       projetoId: idProj,
       equipe: projeto.integrantes,
+      titulo: projeto.titulo,
+      trilha: projeto.trilha,
       instrumento: instrumento,
       nota: nota,
+      conceito: obterConceitoPorNota(nota),
       feedback: feedback,
+      linkEvidencia: projeto.overleaf || projeto.github || '',
       emails: projeto.emails || [],
       notificar: notificar,
+      notificarEmail: notificar,
       avaliador: window.ICE.usuario ? window.ICE.usuario.nome : 'Prof. André Moraes'
     };
 
     if (window.ICE.config && window.ICE.config.apiUrl) {
-      mostrarToast('Gravando avaliação e disparando notificação por e-mail...');
+      mostrarToast(notificar ? 'Gravando avaliação e disparando notificação por e-mail...' : 'Gravando avaliação na planilha oficial...');
       try {
-        const idToken = window.ICE.idToken || ('simulado:' + (window.ICE.usuario ? window.ICE.usuario.email : 'docente@ifsc.edu.br'));
-        const resp = await fetch(window.ICE.config.apiUrl, {
-          method: 'POST',
-          mode: 'cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            acao: 'salvarAvaliacao',
-            idToken: idToken,
-            avaliacao: novaAval
-          })
-        });
-        const resJson = await resp.json();
+        const resJson = await chamarApiAppsScript('salvarAvaliacao', { avaliacao: novaAval });
         if (resJson && resJson.ok) {
-          mostrarToast(`✅ Avaliação formativa gravada! Parecer enviado para ${projeto.integrantes}.`);
+          mostrarToast(notificar
+            ? `✅ Avaliação formativa gravada! Parecer enviado para ${projeto.integrantes}.`
+            : `✅ Avaliação gravada para ${projeto.integrantes}!`);
         }
       } catch (err) {
         console.warn('Erro ao conectar na API:', err);
@@ -2211,17 +3016,16 @@
 
     // Atualiza lista local
     if (!Array.isArray(window.ICE.avaliacoes)) window.ICE.avaliacoes = [];
-    const idxExist = window.ICE.avaliacoes.findIndex(a => a.projetoId === idProj && a.instrumento === instrumento);
+    const idxExist = window.ICE.avaliacoes.findIndex(a => Number(a.projetoId) === idProj && a.instrumento === instrumento);
     if (idxExist !== -1) {
       window.ICE.avaliacoes[idxExist] = novaAval;
     } else {
       window.ICE.avaliacoes.unshift(novaAval);
     }
 
-    try {
-      localStorage.setItem('ice_avaliacoes_2026_2', JSON.stringify(window.ICE.avaliacoes));
-    } catch (e) {}
-
+    salvarAvaliacoesLocalmente();
+    renderizarProjetosAtivos();
+    renderizarPainelNotas();
     renderizarPainelDocente();
     document.getElementById('form-docente-avaliacao').reset();
     document.getElementById('aval-nota').value = '10.0';
@@ -2832,14 +3636,14 @@
       return;
     }
 
-    // Popula o seletor de duplas cadastradas
+    // Popula o seletor de duplas ativas cadastradas
     const select = document.getElementById('recado-projeto-alvo');
     if (select) {
-      const projetos = window.ICE.projetos || [];
+      const projetos = obterProjetosAtivos();
       if (projetos.length === 0) {
-        select.innerHTML = `<option value="">Nenhuma equipe cadastrada ainda no sistema</option>`;
+        select.innerHTML = `<option value="">Nenhum grupo ativo cadastrado ainda no sistema</option>`;
       } else {
-        select.innerHTML = `<option value="">-- Escolha a equipe destinatária deste recado --</option>` +
+        select.innerHTML = `<option value="">-- Escolha o grupo ativo destinatário deste recado --</option>` +
           projetos.map(p => `
             <option value="${p.id}">#${p.id} • ${escapeHtml(p.integrantes)} — ${escapeHtml(p.titulo || 'Sem título')}</option>
           `).join('');
@@ -3022,6 +3826,758 @@
     }
     window.ICE.renderizarMural();
     mostrarToast('Mural atualizado com cache local.');
+  };
+
+  // ==========================================
+  // PAINEL DE NOTAS, RUBRICAS & FECHAMENTO (ESTILO PI 2)
+  // ==========================================
+  window.ICE.trocarSubAbaNotas = function (subaba, btn) {
+    subabaNotasAtual = subaba || 'entregas';
+
+    const sec = document.getElementById('tab-avaliacao');
+    if (sec) {
+      sec.querySelectorAll('.notas-subtab-btn').forEach(b => b.classList.remove('active'));
+      sec.querySelectorAll('.subtab-pane').forEach(p => p.classList.remove('active'));
+    }
+
+    if (btn) {
+      btn.classList.add('active');
+    } else if (sec) {
+      const targetBtn = Array.from(sec.querySelectorAll('.notas-subtab-btn')).find(b => (b.getAttribute('onclick') || '').includes(`'${subabaNotasAtual}'`));
+      if (targetBtn) targetBtn.classList.add('active');
+    }
+
+    const pane = document.getElementById(`subtab-notas-${subabaNotasAtual}`);
+    if (pane) pane.classList.add('active');
+
+    renderizarPainelNotas();
+  };
+
+  function renderizarPainelNotas() {
+    renderizarQuadroGruposNotas();
+    renderizarTabelaRubricasNotas();
+    renderizarTabelaAlunosNotas();
+    renderizarTabelaFechamentoNotas();
+  }
+  window.ICE.renderizarPainelNotas = renderizarPainelNotas;
+
+  function renderizarQuadroGruposNotas() {
+    const container = document.getElementById('notas-grupos-ativos-container');
+    if (!container) return;
+
+    const ativos = obterProjetosAtivos();
+    const isDocente = !!(window.ICE.usuario && window.ICE.usuario.papel === 'docente');
+
+    if (ativos.length === 0) {
+      container.innerHTML = `
+        <div class="p-4 text-center text-muted bg-body rounded-3 border">
+          <i class="bi bi-people fs-3 d-block mb-2"></i>
+          <p class="fw-bold mb-1">Nenhum grupo ativo disponível para avaliação.</p>
+          <p class="small mb-0">Cadastre ou ative projetos na guia <strong>Projetos Ativos</strong> para lançar notas das entregas.</p>
+        </div>
+      `;
+      return;
+    }
+
+    const pillClicavel = (projId, instValor, nota) => {
+      const texto = formatarNotaBR(nota);
+      const cls = classePillNota(nota);
+      if (isDocente) {
+        return `<button type="button" class="nota-pill ${cls}" style="cursor:pointer;" onclick="ICE.abrirModalAvaliarRubrica(${projId}, '${instValor.replace(/'/g, "\\'")}')" title="Clique para lançar ou editar esta nota">${texto}</button>`;
+      }
+      return `<span class="nota-pill ${cls}">${texto}</span>`;
+    };
+
+    const linhas = ativos.map(p => {
+      const r = calcularResumoNotasProjeto(p.id);
+      const mfTexto = r.mf !== null ? formatarNotaBR(r.mf) : '—';
+      const mfBadge = r.mf !== null
+        ? `<span class="nota-pill ${classePillNota(r.mf)}">${mfTexto}</span><div class="text-muted" style="font-size:0.66rem;">${r.completo ? 'final' : 'parcial'}</div>`
+        : `<span class="nota-pill nota-pill-pendente">—</span>`;
+
+      return `
+        <tr>
+          <td>
+            <div class="fw-bold text-main">
+              <span class="badge bg-success-subtle text-success border border-success border-opacity-25 me-1">#${p.id}</span>
+              ${escapeHtml(p.integrantes)}
+            </div>
+            <div class="small text-muted text-truncate" style="max-width: 260px;" title="${escapeHtml(p.titulo)}">${escapeHtml(p.titulo)}</div>
+          </td>
+          <td class="text-center">${pillClicavel(p.id, 'A1 (Avaliação Conceitual)', r.a1)}</td>
+          <td class="text-center">${pillClicavel(p.id, 'A2 (Checkpoint 1: Tema & Lattes)', r.cp1)}</td>
+          <td class="text-center">${pillClicavel(p.id, 'A2 (Checkpoint 2: Dados no Colab & Overleaf)', r.cp2)}</td>
+          <td class="text-center">${pillClicavel(p.id, 'A2 (Checkpoint 3: Versão Preliminar)', r.cp3)}</td>
+          <td class="text-center">${pillClicavel(p.id, 'A3 (Artigo Final COTB & Defesa)', r.a3)}</td>
+          <td class="text-center">${mfBadge}</td>
+          <td class="text-end">
+            <div class="d-inline-flex align-items-center gap-1 flex-wrap justify-content-end">
+              ${isDocente ? `
+                <button type="button" class="btn btn-sm btn-success py-1 px-2 fw-bold" style="font-size:0.75rem;" onclick="ICE.abrirModalAvaliarRubrica(${p.id})" title="Avaliar entregas deste grupo">
+                  <i class="bi bi-award-fill me-1"></i>Avaliar
+                </button>
+              ` : ''}
+              <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" style="font-size:0.75rem;" onclick="ICE.abrirModalDetalhes(${p.id})" title="Ver ficha completa e notas">
+                <i class="bi bi-eye"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    container.innerHTML = `
+      <table class="table table-hover align-middle small mb-0">
+        <thead class="table-light font-title">
+          <tr>
+            <th style="width: 28%;">Grupo Ativo &amp; Projeto</th>
+            <th class="text-center" title="Avaliação Conceitual (20%)">A1 (20%)</th>
+            <th class="text-center" title="Checkpoint 1 (compõe A2)">CP1</th>
+            <th class="text-center" title="Checkpoint 2 (compõe A2)">CP2</th>
+            <th class="text-center" title="Checkpoint 3 (compõe A2)">CP3</th>
+            <th class="text-center" title="Artigo COTB & Defesa (45%)">A3 (45%)</th>
+            <th class="text-center" title="Média Ponderada">Média (MF)</th>
+            <th class="text-end" style="width: 130px;">Ações</th>
+          </tr>
+        </thead>
+        <tbody>${linhas}</tbody>
+      </table>
+    `;
+  }
+
+  function renderizarTabelaRubricasNotas(filtroInstrumento) {
+    const container = document.getElementById('notas-avaliacoes-tabela-container');
+    if (!container) return;
+
+    const selFiltro = document.getElementById('filtro-notas-instrumento');
+    const filtroSel = filtroInstrumento !== undefined ? filtroInstrumento : (selFiltro ? selFiltro.value : 'todas');
+    const isDocente = !!(window.ICE.usuario && window.ICE.usuario.papel === 'docente');
+    const ativosIds = new Set(obterProjetosAtivos().map(p => Number(p.id)));
+
+    let lista = (window.ICE.avaliacoes || []).filter(a => !ativosIds.size || ativosIds.has(Number(a.projetoId)));
+    if (filtroSel && filtroSel !== 'todas') {
+      lista = lista.filter(a => String(a.instrumento) === filtroSel);
+    }
+
+    if (lista.length === 0) {
+      container.innerHTML = `
+        <div class="p-4 text-center text-muted bg-body rounded-3 border">
+          <i class="bi bi-clipboard2-x fs-3 d-block mb-2"></i>
+          <p class="fw-bold mb-1">Nenhuma avaliação registrada para este filtro ainda.</p>
+          <p class="small mb-3">Clique em <strong>Avaliar</strong> na tabela acima ou no botão abaixo para lançar a primeira nota com rubricas.</p>
+          ${isDocente ? `
+            <button type="button" onclick="ICE.abrirModalAvaliarRubrica()" class="btn btn-sm btn-outline-success fw-bold">
+              <i class="bi bi-award-fill me-1"></i> Lançar Primeira Avaliação
+            </button>
+          ` : ''}
+        </div>
+      `;
+      return;
+    }
+
+    const linhas = lista.map(av => {
+      const proj = (window.ICE.projetos || []).find(p => Number(p.id) === Number(av.projetoId));
+      const equipeNome = (proj && proj.integrantes) || av.equipe || (`Projeto #${av.projetoId}`);
+      const tituloProj = (proj && proj.titulo) || av.titulo || '';
+      const emails = (proj && proj.emails) || av.emails || [];
+      const nota = Number(av.nota != null ? av.nota : 0);
+      const conceito = av.conceito || obterConceitoPorNota(nota);
+
+      let badgeConceito = '<span class="badge bg-success-subtle text-success">Excelente</span>';
+      if (nota < 5.0) badgeConceito = '<span class="badge bg-danger-subtle text-danger">Insuficiente</span>';
+      else if (nota < 7.0) badgeConceito = '<span class="badge bg-warning-subtle text-warning">Em Desenv.</span>';
+      else if (nota < 9.0) badgeConceito = '<span class="badge bg-primary-subtle text-primary">Conforme</span>';
+
+      const dims = av.dimensoes;
+      const dimResumo = dims ? `
+        <div class="d-flex gap-1 flex-wrap" style="font-size: 0.7rem;">
+          <span class="badge bg-body text-main border" title="Fundamentação Metodológica">D1: ${formatarNotaBR(dims.dim0)}</span>
+          <span class="badge bg-body text-main border" title="Dados & Python">D2: ${formatarNotaBR(dims.dim1)}</span>
+          <span class="badge bg-body text-main border" title="LaTeX & COTB">D3: ${formatarNotaBR(dims.dim2)}</span>
+          <span class="badge bg-body text-main border" title="Extensão & Entregas">D4: ${formatarNotaBR(dims.dim3)}</span>
+        </div>
+      ` : `<span class="badge bg-body text-muted border" style="font-size:0.7rem;">Nota direta</span>`;
+
+      return `
+        <tr>
+          <td>
+            <div class="fw-bold text-main">#${av.projetoId} • ${escapeHtml(equipeNome)}</div>
+            ${tituloProj ? `<div class="small text-muted text-truncate" style="max-width: 240px;" title="${escapeHtml(tituloProj)}">${escapeHtml(tituloProj)}</div>` : ''}
+            ${av.feedback ? `<div class="small text-muted mt-1 text-truncate" style="max-width: 260px;" title="${escapeHtml(av.feedback)}"><i class="bi bi-chat-quote text-success me-1"></i>"${escapeHtml(av.feedback)}"</div>` : ''}
+          </td>
+          <td>
+            <span class="badge bg-info-subtle text-info border border-info border-opacity-25 small">${escapeHtml(av.instrumento)}</span>
+            <div class="small text-muted mt-1" style="font-size:0.72rem;"><i class="bi bi-calendar3 me-1"></i>${escapeHtml(av.data || '-')}</div>
+          </td>
+          <td>${dimResumo}</td>
+          <td class="text-center">
+            <div class="fs-6 fw-bold font-title text-main">${formatarNotaBR(nota)} <span class="small text-muted fw-normal">/ 10,0</span></div>
+            <div title="${escapeHtml(conceito)}">${badgeConceito}</div>
+          </td>
+          <td class="text-end">
+            <div class="d-inline-flex align-items-center justify-content-end gap-1 flex-wrap">
+              ${isDocente ? `
+                <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" style="font-size:0.75rem;" onclick="ICE.abrirModalAvaliarRubrica(${av.projetoId}, '${String(av.instrumento || '').replace(/'/g, "\\'")}')" title="Editar avaliação">
+                  <i class="bi bi-pencil-square"></i>
+                </button>
+              ` : ''}
+              <button type="button" class="pi-btn-email" onclick="ICE.notificarAvaliacaoEmailICE('${escapeHtml(av.id)}')" title="Enviar ou abrir devolutiva por e-mail (${emails.length} destinatário(s))">
+                <i class="bi bi-envelope-fill"></i> E-mail
+              </button>
+              <button type="button" class="pi-btn-copy" onclick="ICE.copiarDevolutivaICE('${escapeHtml(av.id)}')" title="Copiar texto formatado da devolutiva">
+                <i class="bi bi-clipboard"></i>
+              </button>
+              ${isDocente ? `
+                <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2" style="font-size:0.75rem;" onclick="ICE.excluirAvaliacaoPorId('${escapeHtml(av.id)}')" title="Excluir esta avaliação">
+                  <i class="bi bi-trash-fill"></i>
+                </button>
+              ` : ''}
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    container.innerHTML = `
+      <table class="table table-hover align-middle small mb-0">
+        <thead class="table-light font-title">
+          <tr>
+            <th style="width: 28%;">Grupo &amp; Parecer</th>
+            <th style="width: 20%;">Entrega / Data</th>
+            <th style="width: 18%;">Dimensões (Rubrica)</th>
+            <th class="text-center" style="width: 13%;">Nota</th>
+            <th class="text-end" style="width: 21%;">Ações &amp; Devolutiva</th>
+          </tr>
+        </thead>
+        <tbody>${linhas}</tbody>
+      </table>
+    `;
+  }
+  window.ICE.renderizarTabelaRubricasNotas = renderizarTabelaRubricasNotas;
+
+  function renderizarTabelaAlunosNotas() {
+    const container = document.getElementById('notas-alunos-container');
+    if (!container) return;
+
+    const ativos = obterProjetosAtivos();
+    if (ativos.length === 0) {
+      container.innerHTML = `<div class="p-4 text-center text-muted bg-body rounded-3 border">Nenhum grupo ativo cadastrado ainda.</div>`;
+      return;
+    }
+
+    const linhas = ativos.map(p => {
+      const emails = p.emails || [];
+      const mailtoEquipe = emails.length > 0
+        ? `mailto:${emails.join(',')}?subject=${encodeURIComponent(`[ICE 2026/2] Orientação — Projeto #${p.id}`)}`
+        : '';
+
+      return `
+        <tr>
+          <td>
+            <div class="fw-bold text-main"><i class="bi bi-people-fill text-success me-1"></i>${escapeHtml(p.integrantes)}</div>
+            <small class="text-muted">Projeto #${p.id} • ${escapeHtml((p.trilha || '').split(':')[0])}</small>
+          </td>
+          <td>
+            <div class="small text-main fw-semibold" style="max-width: 280px;">${escapeHtml(p.titulo)}</div>
+          </td>
+          <td>
+            ${emails.length > 0
+              ? emails.map(em => `<a href="mailto:${escapeHtml(em)}" class="d-block font-code small text-primary text-decoration-none"><i class="bi bi-envelope me-1"></i>${escapeHtml(em)}</a>`).join('')
+              : `<span class="badge bg-warning-subtle text-warning"><i class="bi bi-exclamation-triangle me-1"></i>Sem e-mail vinculado</span>`
+            }
+          </td>
+          <td class="text-end">
+            <div class="d-inline-flex gap-1">
+              ${mailtoEquipe ? `<a href="${mailtoEquipe}" class="pi-btn-email"><i class="bi bi-send-fill"></i> E-mail</a>` : ''}
+              <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2 docente-only" style="font-size:0.75rem;" onclick="ICE.abrirModalEditar(${p.id})" title="Editar integrantes e e-mails">
+                <i class="bi bi-pencil-square"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    container.innerHTML = `
+      <table class="table table-hover align-middle small mb-0">
+        <thead class="table-light font-title">
+          <tr>
+            <th style="width: 26%;">Integrantes do Grupo</th>
+            <th style="width: 32%;">Projeto Ativo</th>
+            <th style="width: 28%;">E-mails Institucionais</th>
+            <th class="text-end" style="width: 14%;">Ações</th>
+          </tr>
+        </thead>
+        <tbody>${linhas}</tbody>
+      </table>
+    `;
+  }
+
+  function renderizarTabelaFechamentoNotas() {
+    const container = document.getElementById('notas-fechamento-container');
+    if (!container) return;
+
+    const ativos = obterProjetosAtivos();
+    if (ativos.length === 0) {
+      container.innerHTML = `<div class="p-4 text-center text-muted bg-body rounded-3 border">Cadastre grupos ativos para gerar a planilha consolidada de fechamento SIGAA.</div>`;
+      return;
+    }
+
+    let somaMedias = 0;
+    let qtdAvaliados = 0;
+    let aprovados = 0;
+    let atencao = 0;
+
+    const linhas = ativos.map(p => {
+      const r = calcularResumoNotasProjeto(p.id);
+      if (r.mf !== null) {
+        somaMedias += r.mf;
+        qtdAvaliados++;
+        if (r.mf >= 6.0) aprovados++;
+        else atencao++;
+      }
+
+      const sitHtml = r.mf === null
+        ? `<span class="badge bg-secondary-subtle text-secondary">Pendente</span>`
+        : (r.mf >= 6.0
+          ? `<span class="badge bg-success-subtle text-success">Aprovado${r.completo ? '' : ' (Parcial)'}</span>`
+          : `<span class="badge bg-danger-subtle text-danger">Recuperação${r.completo ? '' : ' (Parcial)'}</span>`);
+
+      const a2Detalhe = [
+        r.cp1 !== null ? `CP1:${formatarNotaBR(r.cp1)}` : null,
+        r.cp2 !== null ? `CP2:${formatarNotaBR(r.cp2)}` : null,
+        r.cp3 !== null ? `CP3:${formatarNotaBR(r.cp3)}` : null
+      ].filter(Boolean).join(' • ');
+
+      return `
+        <tr>
+          <td>
+            <div class="fw-bold text-main">#${p.id} • ${escapeHtml(p.integrantes)}</div>
+            <div class="small text-muted text-truncate" style="max-width: 250px;" title="${escapeHtml(p.titulo)}">${escapeHtml(p.titulo)}</div>
+          </td>
+          <td>
+            <span class="font-code small text-muted">${escapeHtml((p.emails || []).join(', ') || '—')}</span>
+          </td>
+          <td class="text-center">
+            <span class="nota-pill ${classePillNota(r.a1)}">${formatarNotaBR(r.a1)}</span>
+          </td>
+          <td class="text-center">
+            <span class="nota-pill ${classePillNota(r.a2)}">${formatarNotaBR(r.a2)}</span>
+            ${a2Detalhe ? `<div class="text-muted mt-1" style="font-size:0.66rem;">${a2Detalhe}</div>` : ''}
+          </td>
+          <td class="text-center">
+            <span class="nota-pill ${classePillNota(r.a3)}">${formatarNotaBR(r.a3)}</span>
+          </td>
+          <td class="text-center">
+            <span class="fs-6 fw-bold font-title text-main">${formatarNotaBR(r.mf)}</span>
+          </td>
+          <td class="text-center">${sitHtml}</td>
+        </tr>
+      `;
+    }).join('');
+
+    const mediaGeral = qtdAvaliados > 0 ? (somaMedias / qtdAvaliados).toFixed(2).replace('.', ',') : '—';
+
+    container.innerHTML = `
+      <div class="d-flex align-items-center gap-3 flex-wrap mb-3 p-3 rounded-3 bg-body border small">
+        <div><span class="text-muted">Grupos Ativos:</span> <strong>${ativos.length}</strong></div>
+        <div><span class="text-muted">Com Notas Lançadas:</span> <strong class="text-primary">${qtdAvaliados}</strong></div>
+        <div><span class="text-muted">Média Geral:</span> <strong class="text-success">${mediaGeral}</strong></div>
+        <div><span class="text-muted">Aprovados (MF &ge; 6,0):</span> <strong class="text-success">${aprovados}</strong></div>
+        <div><span class="text-muted">Atenção / Recuperação:</span> <strong class="text-danger">${atencao}</strong></div>
+      </div>
+
+      <table class="table table-hover align-middle small mb-0">
+        <thead class="table-light font-title">
+          <tr>
+            <th style="width: 28%;">Grupo Ativo &amp; Projeto</th>
+            <th style="width: 22%;">E-mails</th>
+            <th class="text-center" style="width: 10%;">A1 (20%)</th>
+            <th class="text-center" style="width: 14%;">A2 (35%)</th>
+            <th class="text-center" style="width: 10%;">A3 (45%)</th>
+            <th class="text-center" style="width: 8%;">MF</th>
+            <th class="text-center" style="width: 8%;">Situação</th>
+          </tr>
+        </thead>
+        <tbody>${linhas}</tbody>
+      </table>
+    `;
+  }
+
+  // ==========================================
+  // MODAL INTERATIVO DE AVALIAÇÃO POR RUBRICAS
+  // ==========================================
+  window.ICE.abrirModalAvaliarRubrica = function (projetoId, instrumento) {
+    let modalEl = document.getElementById('modal-ice-rubrica');
+    if (!modalEl) {
+      injetarModais();
+      modalEl = document.getElementById('modal-ice-rubrica');
+    }
+    if (!modalEl) return;
+
+    const ativos = obterProjetosAtivos();
+    const selProj = document.getElementById('rub-projeto-select');
+    const selInst = document.getElementById('rub-instrumento-select');
+
+    if (selProj) {
+      if (ativos.length === 0) {
+        selProj.innerHTML = `<option value="">Nenhum grupo ativo cadastrado</option>`;
+      } else {
+        selProj.innerHTML = `<option value="">-- Selecione um grupo ativo --</option>` +
+          ativos.map(p => `<option value="${p.id}">#${p.id} • ${escapeHtml(p.integrantes)} (${escapeHtml((p.titulo || '').substring(0, 42))})</option>`).join('');
+      }
+      if (projetoId) {
+        selProj.value = String(projetoId);
+      } else if (ativos.length > 0 && !selProj.value) {
+        selProj.value = String(ativos[0].id);
+      }
+    }
+
+    if (selInst && instrumento) {
+      const existe = Array.from(selInst.options).some(o => o.value === instrumento);
+      if (existe) selInst.value = instrumento;
+    }
+
+    window.ICE.aoMudarContextoRubrica();
+    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+  };
+
+  window.ICE.aoMudarContextoRubrica = function () {
+    const selProj = document.getElementById('rub-projeto-select');
+    const selInst = document.getElementById('rub-instrumento-select');
+    const idProj = selProj ? parseInt(selProj.value, 10) : null;
+    const instrumento = selInst ? selInst.value : '';
+
+    const proj = (window.ICE.projetos || []).find(p => Number(p.id) === Number(idProj));
+    const emailsInfo = document.getElementById('rub-emails-info');
+    if (emailsInfo) {
+      const ems = proj && proj.emails ? proj.emails : [];
+      emailsInfo.innerHTML = ems.length > 0
+        ? `<i class="bi bi-envelope-check text-success me-1"></i>E-mails vinculados: ${escapeHtml(ems.join(', '))}`
+        : `<i class="bi bi-exclamation-triangle text-warning me-1"></i>Nenhum e-mail vinculado a este grupo`;
+    }
+
+    const avalExistente = (window.ICE.avaliacoes || []).find(a => Number(a.projetoId) === Number(idProj) && String(a.instrumento) === String(instrumento));
+    const btnExcluir = document.getElementById('btn-excluir-rubrica');
+
+    if (avalExistente) {
+      rubricaEditandoId = avalExistente.id;
+      if (btnExcluir) btnExcluir.classList.remove('d-none');
+      estadoRubricaAtual = avalExistente.dimensoes
+        ? { ...avalExistente.dimensoes }
+        : { dim0: 2.5, dim1: 2.5, dim2: 2.5, dim3: 2.5 };
+      document.getElementById('rub-feedback').value = avalExistente.feedback || '';
+      document.getElementById('rub-link-evidencia').value = avalExistente.linkEvidencia || (proj ? (proj.overleaf || proj.github || '') : '');
+      renderizarDimensoesModalRubrica();
+      atualizarExibicaoNotaRubrica(Number(avalExistente.nota));
+    } else {
+      rubricaEditandoId = null;
+      if (btnExcluir) btnExcluir.classList.add('d-none');
+      estadoRubricaAtual = { dim0: 2.5, dim1: 2.5, dim2: 2.5, dim3: 2.5 };
+      document.getElementById('rub-feedback').value = '';
+      document.getElementById('rub-link-evidencia').value = proj ? (proj.overleaf || proj.github || '') : '';
+      renderizarDimensoesModalRubrica();
+      const soma = Object.values(estadoRubricaAtual).reduce((a, b) => a + b, 0);
+      atualizarExibicaoNotaRubrica(soma);
+    }
+  };
+
+  function renderizarDimensoesModalRubrica() {
+    const container = document.getElementById('rub-dimensoes-container');
+    if (!container) return;
+
+    container.innerHTML = DIMENSOES_RUBRICA_ICE.map((dim, idx) => {
+      const valAtual = estadoRubricaAtual[`dim${idx}`] !== undefined ? Number(estadoRubricaAtual[`dim${idx}`]) : 2.5;
+      const botoes = dim.niveis.map(niv => {
+        const selected = Math.abs(niv.valor - valAtual) < 0.05;
+        return `
+          <div class="rubrica-level-btn ${selected ? `selected ${niv.classe}` : ''}" onclick="ICE.selecionarNivelRubrica(${idx}, ${niv.valor})">
+            <div class="fw-bold" style="font-size: 0.78rem;">${niv.rotulo}</div>
+            <div class="level-desc text-muted" style="font-size: 0.7rem; line-height: 1.25;">${niv.desc}</div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="rubrica-dim-card">
+          <div class="rubrica-dim-header">
+            <h6 class="rubrica-dim-title">${dim.titulo}</h6>
+            <span class="badge font-code bg-body text-primary border" id="rub-badge-dim-${idx}">${formatarNotaBR(valAtual)} / 2,5 pts</span>
+          </div>
+          <p class="text-muted small mb-2" style="font-size: 0.76rem;">${dim.descricao}</p>
+          <div class="rubrica-levels-grid">${botoes}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  window.ICE.selecionarNivelRubrica = function (dimIdx, valor) {
+    estadoRubricaAtual[`dim${dimIdx}`] = Number(valor);
+    renderizarDimensoesModalRubrica();
+    const soma = Object.values(estadoRubricaAtual).reduce((acc, v) => acc + Number(v || 0), 0);
+    atualizarExibicaoNotaRubrica(Math.min(10, Math.max(0, Math.round(soma * 10) / 10)));
+  };
+
+  window.ICE.aoDigitarNotaManualRubrica = function (val) {
+    const num = parseFloat(val);
+    if (Number.isNaN(num)) return;
+    const clamped = Math.min(10, Math.max(0, Math.round(num * 10) / 10));
+    atualizarExibicaoNotaRubrica(clamped, true);
+  };
+
+  function atualizarExibicaoNotaRubrica(nota, veioDoInputManual) {
+    const n = Math.min(10, Math.max(0, Number(nota || 0)));
+    const totalEl = document.getElementById('rub-nota-total');
+    const manualEl = document.getElementById('rub-nota-manual');
+    const badgeEl = document.getElementById('rub-conceito-badge');
+
+    if (totalEl) totalEl.textContent = formatarNotaBR(n);
+    if (manualEl && !veioDoInputManual) manualEl.value = n.toFixed(1);
+
+    if (badgeEl) {
+      const conceito = obterConceitoPorNota(n);
+      badgeEl.textContent = conceito;
+      if (n >= 9.0) badgeEl.className = 'badge bg-success-subtle text-success border border-success border-opacity-25 ms-2';
+      else if (n >= 7.0) badgeEl.className = 'badge bg-primary-subtle text-primary border border-primary border-opacity-25 ms-2';
+      else if (n >= 5.0) badgeEl.className = 'badge bg-warning-subtle text-warning border border-warning border-opacity-25 ms-2';
+      else badgeEl.className = 'badge bg-danger-subtle text-danger border border-danger border-opacity-25 ms-2';
+    }
+  }
+
+  window.ICE.salvarAvaliacaoRubrica = async function (event, notificarEmail = false) {
+    if (event) event.preventDefault();
+
+    const idProj = parseInt(document.getElementById('rub-projeto-select').value, 10);
+    const projeto = (window.ICE.projetos || []).find(p => Number(p.id) === idProj);
+    if (!projeto) {
+      alert('Selecione um grupo ativo válido para avaliar.');
+      return;
+    }
+
+    const instrumento = document.getElementById('rub-instrumento-select').value;
+    const notaManual = parseFloat(document.getElementById('rub-nota-manual').value);
+    const notaFinal = Number.isNaN(notaManual)
+      ? Object.values(estadoRubricaAtual).reduce((a, b) => a + Number(b || 0), 0)
+      : Math.min(10, Math.max(0, Math.round(notaManual * 10) / 10));
+    const feedback = document.getElementById('rub-feedback').value.trim();
+    const linkEvidencia = document.getElementById('rub-link-evidencia').value.trim();
+
+    if (!feedback) {
+      alert('Por favor, escreva um parecer formativo / feedback para o grupo.');
+      document.getElementById('rub-feedback').focus();
+      return;
+    }
+
+    const idAv = 'AV-' + idProj + '-' + instrumento.replace(/[^a-zA-Z0-9]/g, '');
+    const novaAval = {
+      id: idAv,
+      data: new Date().toLocaleDateString('pt-BR'),
+      projetoId: idProj,
+      equipe: projeto.integrantes,
+      titulo: projeto.titulo,
+      trilha: projeto.trilha,
+      instrumento: instrumento,
+      nota: notaFinal,
+      conceito: obterConceitoPorNota(notaFinal),
+      dimensoes: { ...estadoRubricaAtual },
+      feedback: feedback,
+      linkEvidencia: linkEvidencia || projeto.overleaf || projeto.github || '',
+      emails: projeto.emails || [],
+      notificar: Boolean(notificarEmail),
+      notificarEmail: Boolean(notificarEmail),
+      avaliador: window.ICE.usuario ? window.ICE.usuario.nome : 'Prof. André Moraes'
+    };
+
+    if (!Array.isArray(window.ICE.avaliacoes)) window.ICE.avaliacoes = [];
+    const idxExist = window.ICE.avaliacoes.findIndex(a => Number(a.projetoId) === idProj && String(a.instrumento) === instrumento);
+    if (idxExist !== -1) {
+      window.ICE.avaliacoes[idxExist] = novaAval;
+    } else {
+      window.ICE.avaliacoes.unshift(novaAval);
+    }
+    salvarAvaliacoesLocalmente();
+
+    const modalEl = document.getElementById('modal-ice-rubrica');
+    if (modalEl) {
+      const modal = bootstrap.Modal.getInstance(modalEl);
+      if (modal) modal.hide();
+    }
+
+    renderizarProjetosAtivos();
+    renderizarPainelNotas();
+    renderizarPainelDocente();
+
+    if (window.ICE.config && window.ICE.config.apiUrl) {
+      mostrarToast(notificarEmail ? 'Salvando nota e enviando parecer por e-mail...' : 'Salvando avaliação na planilha oficial...');
+      try {
+        const res = await chamarApiAppsScript('salvarAvaliacao', { avaliacao: novaAval });
+        if (res && res.ok) {
+          mostrarToast(notificarEmail
+            ? `✅ Nota ${formatarNotaBR(notaFinal)} salva e e-mail enviado para ${projeto.integrantes}!`
+            : `✅ Nota ${formatarNotaBR(notaFinal)} registrada para ${projeto.integrantes}!`);
+          return;
+        }
+      } catch (err) {
+        console.warn('Avaliação salva localmente; erro na sincronização remota:', err);
+      }
+    }
+
+    mostrarToast(`✅ Nota ${formatarNotaBR(notaFinal)} salva para ${projeto.integrantes}!`);
+  };
+
+  window.ICE.excluirAvaliacaoAtualModal = function () {
+    if (!rubricaEditandoId) return;
+    const modalEl = document.getElementById('modal-ice-rubrica');
+    if (modalEl) {
+      const modal = bootstrap.Modal.getInstance(modalEl);
+      if (modal) modal.hide();
+    }
+    window.ICE.excluirAvaliacaoPorId(rubricaEditandoId);
+  };
+
+  window.ICE.excluirAvaliacaoPorId = async function (idAv) {
+    const av = (window.ICE.avaliacoes || []).find(a => String(a.id) === String(idAv));
+    if (!av) return;
+    if (!confirm(`Deseja excluir a avaliação "${av.instrumento}" do grupo "${av.equipe}" (Nota ${formatarNotaBR(av.nota)})?`)) return;
+
+    window.ICE.avaliacoes = (window.ICE.avaliacoes || []).filter(a => String(a.id) !== String(idAv));
+    salvarAvaliacoesLocalmente();
+    renderizarProjetosAtivos();
+    renderizarPainelNotas();
+    renderizarPainelDocente();
+
+    if (window.ICE.config && window.ICE.config.apiUrl) {
+      try {
+        await chamarApiAppsScript('excluirAvaliacao', { id: idAv });
+      } catch (err) {
+        console.warn('Avaliação removida localmente; falha ao excluir remotamente:', err);
+      }
+    }
+    mostrarToast('Avaliação removida.');
+  };
+
+  function gerarTextoDevolutivaICE(av) {
+    const proj = (window.ICE.projetos || []).find(p => Number(p.id) === Number(av.projetoId));
+    const equipeNome = (proj && proj.integrantes) || av.equipe || `Projeto #${av.projetoId}`;
+    const tituloProj = (proj && proj.titulo) || av.titulo || 'Artigo Científico COTB';
+    const linkEv = av.linkEvidencia || (proj && (proj.overleaf || proj.github)) || '—';
+    const dims = av.dimensoes;
+    const blocoDims = dims
+      ? `\nDETALHAMENTO DA RUBRICA (4 DIMENSÕES):\n` +
+        `• 1. Fundamentação Metodológica & Escopo: ${formatarNotaBR(dims.dim0)} / 2,5 pts\n` +
+        `• 2. Dados, Análise em Python & Gráficos: ${formatarNotaBR(dims.dim1)} / 2,5 pts\n` +
+        `• 3. Escrita Científica LaTeX & Template COTB: ${formatarNotaBR(dims.dim2)} / 2,5 pts\n` +
+        `• 4. Impacto Extensionista (CHCE) & Entregas: ${formatarNotaBR(dims.dim3)} / 2,5 pts\n`
+      : '';
+
+    return `Prezado(a) estudante,\n\n` +
+      `Seu grupo (${equipeNome}) recebeu uma devolutiva de avaliação formativa na UC de Iniciação Científica e Extensionista (CST Sistemas para a Internet — IFSC Câmpus Garopaba).\n\n` +
+      `==================================================\n` +
+      `PROJETO #${av.projetoId}: ${tituloProj}\n` +
+      `ENTREGA AVALIADA: ${av.instrumento}\n` +
+      `NOTA CONSOLIDADA: ${formatarNotaBR(av.nota)} / 10,0 (${av.conceito || obterConceitoPorNota(av.nota)})\n` +
+      blocoDims +
+      `\nPARECER FORMATIVO:\n"${av.feedback || 'Entrega registrada.'}"\n\n` +
+      `LINK DE EVIDÊNCIA / OVERLEAF:\n${linkEv}\n` +
+      `==================================================\n\n` +
+      `Atenciosamente,\n${av.avaliador || 'Equipe Docente'} — IFSC Câmpus Garopaba`;
+  }
+
+  window.ICE.copiarDevolutivaICE = function (idAv) {
+    const av = (window.ICE.avaliacoes || []).find(a => String(a.id) === String(idAv));
+    if (!av) return;
+    const texto = gerarTextoDevolutivaICE(av);
+    navigator.clipboard.writeText(texto).then(() => {
+      mostrarToast('✅ Texto da devolutiva copiado! Cole no SIGAA, e-mail ou WhatsApp.');
+    }).catch(() => {
+      prompt('Copie o texto da devolutiva:', texto);
+    });
+  };
+
+  window.ICE.notificarAvaliacaoEmailICE = async function (idAv) {
+    const av = (window.ICE.avaliacoes || []).find(a => String(a.id) === String(idAv));
+    if (!av) return;
+    const proj = (window.ICE.projetos || []).find(p => Number(p.id) === Number(av.projetoId));
+    const emails = (proj && proj.emails && proj.emails.length > 0) ? proj.emails : (av.emails || []);
+
+    if (!emails.length) {
+      alert('Este grupo não possui e-mails cadastrados na ficha. Edite a ficha do projeto para adicionar os e-mails institucionais.');
+      return;
+    }
+
+    const isDocente = !!(window.ICE.usuario && window.ICE.usuario.papel === 'docente');
+    if (isDocente && window.ICE.config && window.ICE.config.apiUrl) {
+      if (confirm(`Deseja disparar agora o e-mail oficial de devolutiva (${av.instrumento} — Nota ${formatarNotaBR(av.nota)}) para:\n${emails.join(', ')}?`)) {
+        mostrarToast('Disparando devolutiva por e-mail via Apps Script...');
+        try {
+          const res = await chamarApiAppsScript('salvarAvaliacao', {
+            avaliacao: { ...av, emails, notificar: true, notificarEmail: true }
+          });
+          if (res && res.ok) {
+            mostrarToast(`✅ E-mail de avaliação enviado para ${emails.length} destinatário(s)!`);
+            return;
+          }
+        } catch (err) {
+          console.warn('Falha ao enviar via Apps Script, abrindo mailto:', err);
+        }
+      } else {
+        return;
+      }
+    }
+
+    const assunto = `[ICE 2026/2 AVALIAÇÃO] ${av.instrumento} — Nota ${formatarNotaBR(av.nota)}`;
+    const corpo = gerarTextoDevolutivaICE(av);
+    window.location.href = `mailto:${emails.join(',')}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;
+  };
+
+  window.ICE.copiarTodosEmailsAtivos = function () {
+    const setEmails = new Set();
+    obterProjetosAtivos().forEach(p => {
+      (p.emails || []).forEach(em => { if (em) setEmails.add(em.trim().toLowerCase()); });
+    });
+    const lista = Array.from(setEmails);
+    if (lista.length === 0) {
+      alert('Nenhum e-mail encontrado nos grupos ativos.');
+      return;
+    }
+    navigator.clipboard.writeText(lista.join(', ')).then(() => {
+      mostrarToast(`✅ ${lista.length} e-mail(s) dos grupos ativos copiados!`);
+    });
+  };
+
+  window.ICE.dispararEmailTurmaCompletaNotas = function () {
+    const setEmails = new Set();
+    obterProjetosAtivos().forEach(p => {
+      (p.emails || []).forEach(em => { if (em) setEmails.add(em.trim().toLowerCase()); });
+    });
+    const lista = Array.from(setEmails);
+    if (lista.length === 0) {
+      alert('Nenhum e-mail cadastrado nos grupos ativos.');
+      return;
+    }
+    const assunto = '[ICE 2026/2 — IFSC Garopaba] Aviso sobre Avaliações & Entregas';
+    window.location.href = `mailto:?bcc=${encodeURIComponent(lista.join(','))}&subject=${encodeURIComponent(assunto)}`;
+  };
+
+  window.ICE.exportarTabelaFechamentoSIGAA = function () {
+    const ativos = obterProjetosAtivos();
+    if (ativos.length === 0) {
+      alert('Nenhum grupo ativo para exportar.');
+      return;
+    }
+
+    let tsv = 'ID\tIntegrantes\tProjeto\tE-mails\tA1 (20%)\tA2 (35%)\tA3 (45%)\tMédia Final (MF)\tSituação\n';
+    ativos.forEach(p => {
+      const r = calcularResumoNotasProjeto(p.id);
+      const sit = r.mf === null ? 'Pendente' : (r.mf >= 6.0 ? 'Aprovado' : 'Recuperação');
+      tsv += `#${p.id}\t${p.integrantes || ''}\t${p.titulo || ''}\t${(p.emails || []).join(', ')}\t${formatarNotaBR(r.a1)}\t${formatarNotaBR(r.a2)}\t${formatarNotaBR(r.a3)}\t${formatarNotaBR(r.mf)}\t${sit}\n`;
+    });
+
+    navigator.clipboard.writeText(tsv).then(() => {
+      mostrarToast('✅ Tabela de fechamento copiada (TSV)! Cole direto no Excel, Sheets ou SIGAA.');
+    }).catch(() => {
+      prompt('Copie os dados TSV abaixo:', tsv);
+    });
   };
 
   function mostrarToast(msg) {

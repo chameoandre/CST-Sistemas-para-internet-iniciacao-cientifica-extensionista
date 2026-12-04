@@ -47,7 +47,7 @@ var CONFIG = {
   NOTIFICAR_EMAIL: true
 };
 
-var CAB_PROJETOS = ['id', 'titulo', 'integrantes', 'trilha', 'objetivo', 'overleaf', 'github', 'checkpoint', 'avancos', 'emails'];
+var CAB_PROJETOS = ['id', 'titulo', 'integrantes', 'trilha', 'objetivo', 'overleaf', 'github', 'checkpoint', 'avancos', 'emails', 'status'];
 var CAB_MEMBROS = ['email', 'nome', 'projetos', 'papel', 'status', 'cadastrado_em'];
 var CAB_ALTERACOES = ['data', 'projeto', 'email', 'autor', 'campo', 'valor_anterior', 'valor_novo'];
 var CAB_RECADOS = ['id', 'data_hora', 'autor_nome', 'autor_email', 'papel', 'tipo_destinatario', 'projeto_id_alvo', 'equipe_alvo', 'titulo', 'conteudo', 'categoria', 'link_apoio', 'fixado', 'status'];
@@ -153,6 +153,10 @@ function doPost(e) {
 
     if (dados.acao === 'salvarAvaliacao') {
       return respostaJson_(salvarAvaliacao_(dados.avaliacao || dados, usuario));
+    }
+
+    if (dados.acao === 'excluirAvaliacao') {
+      return respostaJson_(excluirAvaliacao_(dados.id, usuario));
     }
 
     if (dados.acao === 'listarAvaliacoes') {
@@ -299,6 +303,9 @@ function lerProjetos_() {
       emailsLista = String(l[9]).split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
     }
 
+    var statusRaw = l.length > 10 ? String(l[10] || '').trim().toLowerCase() : '';
+    var statusFinal = statusRaw || 'ativo';
+
     resultado.push({
       id: idNum,
       titulo: String(l[1] || ''),
@@ -311,7 +318,8 @@ function lerProjetos_() {
       avancos: String(l[8] || 'Proposta cadastrada.'),
       emails: emailsLista,
       progresso: calcularProgresso_(String(l[7] || '')),
-      status: 'ativo'
+      status: statusFinal,
+      statusExplicito: Boolean(statusRaw)
     });
   }
   return resultado;
@@ -366,7 +374,8 @@ function cadastrarDupla_(p, usuario) {
     p.github || '',
     checkpoint,
     avancos,
-    emailsStr
+    emailsStr,
+    'ativo'
   ]);
 
   // Registra os integrantes na aba membros
@@ -453,6 +462,18 @@ function atualizarFicha_(p, usuario) {
   var novoCheckpoint = p.checkpoint !== undefined ? p.checkpoint : linhaDados[7];
   var novosAvancos = p.avancos !== undefined ? p.avancos : linhaDados[8];
 
+  var novosEmailsArr = emailsCadastrados;
+  if (isDocente && p.emails !== undefined) {
+    if (Array.isArray(p.emails)) {
+      novosEmailsArr = p.emails.map(function (s) { return String(s).trim().toLowerCase(); }).filter(Boolean);
+    } else if (typeof p.emails === 'string') {
+      novosEmailsArr = p.emails.split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
+    }
+  }
+  var novosEmailsStr = novosEmailsArr.join(', ');
+  var statusAtualLinha = linhaDados.length > 10 ? String(linhaDados[10] || 'ativo').trim().toLowerCase() : 'ativo';
+  var novoStatus = (isDocente && p.status !== undefined) ? String(p.status).trim().toLowerCase() : (statusAtualLinha || 'ativo');
+
   aba.getRange(linhaAlvo, 2).setValue(novoTitulo);
   aba.getRange(linhaAlvo, 3).setValue(novoIntegrantes);
   aba.getRange(linhaAlvo, 4).setValue(novaTrilha);
@@ -461,6 +482,15 @@ function atualizarFicha_(p, usuario) {
   aba.getRange(linhaAlvo, 7).setValue(novoGithub);
   aba.getRange(linhaAlvo, 8).setValue(novoCheckpoint);
   aba.getRange(linhaAlvo, 9).setValue(novosAvancos);
+  if (isDocente && p.emails !== undefined) {
+    aba.getRange(linhaAlvo, 10).setValue(novosEmailsStr);
+  }
+  if (isDocente && p.status !== undefined) {
+    if (!aba.getRange(1, 11).getValue()) {
+      aba.getRange(1, 11).setValue('status');
+    }
+    aba.getRange(linhaAlvo, 11).setValue(novoStatus);
+  }
 
   // Registro de auditoria
   try {
@@ -471,8 +501,8 @@ function atualizarFicha_(p, usuario) {
       usuario.email,
       usuario.nome,
       'atualizarFicha',
-      JSON.stringify({ titulo: linhaDados[1], cp: linhaDados[7], overleaf: linhaDados[5] }),
-      JSON.stringify({ titulo: novoTitulo, cp: novoCheckpoint, overleaf: novoOverleaf })
+      JSON.stringify({ titulo: linhaDados[1], cp: linhaDados[7], overleaf: linhaDados[5], status: statusAtualLinha }),
+      JSON.stringify({ titulo: novoTitulo, cp: novoCheckpoint, overleaf: novoOverleaf, status: novoStatus })
     ]);
   } catch (e) {
     // Falha silenciosa de auditoria não impede salvamento principal
@@ -488,9 +518,10 @@ function atualizarFicha_(p, usuario) {
     github: novoGithub,
     checkpoint: novoCheckpoint,
     avancos: novosAvancos,
-    emails: emailsCadastrados,
+    emails: novosEmailsArr,
     progresso: calcularProgresso_(novoCheckpoint),
-    status: 'ativo'
+    status: novoStatus,
+    statusExplicito: true
   };
 
   // Se houve alteração relevante (Overleaf ou Checkpoint), notifica por e-mail
@@ -593,13 +624,16 @@ function salvarAvaliacao_(aval, usuario) {
   if (!idProj) throw new Error('ID do projeto inválido.');
 
   var ss = obterPlanilha_();
-  var cabAv = ['id', 'data', 'projeto_id', 'equipe', 'instrumento', 'nota', 'feedback', 'avaliador'];
+  var cabAv = ['id', 'data', 'projeto_id', 'equipe', 'instrumento', 'nota', 'feedback', 'avaliador', 'dimensoes_json', 'conceito', 'link_evidencia'];
   var aba = garantirAba_(ss, 'Avaliacoes', cabAv);
+  if (aba.getLastColumn() < cabAv.length) {
+    aba.getRange(1, 1, 1, cabAv.length).setValues([cabAv]);
+  }
   formatarAbaCabecalho_(aba);
 
   var agora = new Date().toLocaleString('pt-BR');
   var instrumento = aval.instrumento || 'A2 (Checkpoints)';
-  var idAv = 'AV-' + idProj + '-' + instrumento.replace(/[^a-zA-Z0-9]/g, '');
+  var idAv = aval.id || ('AV-' + idProj + '-' + instrumento.replace(/[^a-zA-Z0-9]/g, ''));
   var valores = aba.getDataRange().getValues();
   var linhaAlvo = -1;
 
@@ -611,6 +645,10 @@ function salvarAvaliacao_(aval, usuario) {
   }
 
   var notaNum = Number(aval.nota != null ? aval.nota : 10);
+  var dimensoesJson = aval.dimensoes ? JSON.stringify(aval.dimensoes) : '';
+  var conceito = aval.conceito || (notaNum >= 9 ? 'Excelente (A)' : (notaNum >= 7 ? 'Conforme (B)' : (notaNum >= 5 ? 'Em Desenvolvimento (C)' : 'Insuficiente (D)')));
+  var linkEvidencia = String(aval.linkEvidencia || '');
+
   var linha = [
     idAv,
     agora,
@@ -619,7 +657,10 @@ function salvarAvaliacao_(aval, usuario) {
     instrumento,
     notaNum,
     aval.feedback || '',
-    usuario.nome || 'Prof. André Moraes'
+    usuario.nome || 'Prof. André Moraes',
+    dimensoesJson,
+    conceito,
+    linkEvidencia
   ];
 
   if (linhaAlvo > 1) {
@@ -644,7 +685,18 @@ function salvarAvaliacao_(aval, usuario) {
     }
   }
 
-  if (CONFIG.NOTIFICAR_EMAIL && aval.notificarEmail !== false && emails.length > 0) {
+  var deveNotificar = (aval.notificarEmail !== false) && (aval.notificar !== false);
+  if (CONFIG.NOTIFICAR_EMAIL && deveNotificar && emails.length > 0) {
+    var detalheRubricaHtml = '';
+    if (aval.dimensoes) {
+      var d = aval.dimensoes;
+      detalheRubricaHtml = '<br><strong>Detalhamento da Rubrica (4 Dimensões):</strong><br>' +
+        '• 1. Fundamentação Metodológica: ' + Number(d.dim0 || 0).toFixed(1) + ' / 2,5 pts<br>' +
+        '• 2. Dados, Python &amp; Gráficos: ' + Number(d.dim1 || 0).toFixed(1) + ' / 2,5 pts<br>' +
+        '• 3. Escrita LaTeX &amp; COTB: ' + Number(d.dim2 || 0).toFixed(1) + ' / 2,5 pts<br>' +
+        '• 4. Impacto Extensionista &amp; Entregas: ' + Number(d.dim3 || 0).toFixed(1) + ' / 2,5 pts';
+    }
+
     var assunto = '[' + CONFIG.DISCIPLINA_CURTA + ' AVALIAÇÃO] ' + instrumento + ' — ' + (aval.equipe || ('Projeto #' + idProj)) + ' (Nota: ' + notaNum.toFixed(1) + ')';
     var html = montarHtmlEmailICE_({
       tipo: 'avaliacao',
@@ -655,10 +707,12 @@ function salvarAvaliacao_(aval, usuario) {
       titulo: aval.titulo || ('Projeto #' + idProj),
       trilha: aval.trilha || 'Iniciação Científica e Extensionista',
       integrantes: aval.equipe || '',
+      overleaf: linkEvidencia,
       checkpoint: instrumento,
       destinatarioNome: aval.equipe || '',
       mensagemExtra: '<strong>Instrumento:</strong> ' + instrumento + '<br>' +
-        '<strong>Nota Atribuída:</strong> ' + notaNum.toFixed(1) + ' / 10,0<br>' +
+        '<strong>Nota Atribuída:</strong> ' + notaNum.toFixed(1) + ' / 10,0 (' + conceito + ')' +
+        detalheRubricaHtml + '<br><br>' +
         '<strong>Parecer do Professor:</strong> ' + (aval.feedback || 'Avaliação formativa registrada com sucesso.')
     });
 
@@ -672,7 +726,30 @@ function salvarAvaliacao_(aval, usuario) {
     });
   }
 
-  return { ok: true, mensagem: 'Avaliação registrada e notificada com sucesso!' };
+  return { ok: true, mensagem: 'Avaliação registrada com sucesso!' };
+}
+
+/**
+ * Exclui uma avaliação da aba Avaliacoes (exclusivo docente).
+ */
+function excluirAvaliacao_(idAv, usuario) {
+  if (!usuario || usuario.papel !== 'docente') {
+    throw new Error('Apenas docentes podem excluir avaliações.');
+  }
+  if (!idAv) throw new Error('ID da avaliação ausente.');
+
+  var ss = obterPlanilha_();
+  var aba = ss.getSheetByName('Avaliacoes');
+  if (!aba) return { ok: true, mensagem: 'Nenhuma aba de avaliações encontrada.' };
+
+  var valores = aba.getDataRange().getValues();
+  for (var i = valores.length - 1; i >= 1; i--) {
+    if (String(valores[i][0]) === String(idAv)) {
+      aba.deleteRow(i + 1);
+      return { ok: true, mensagem: 'Avaliação removida da planilha.' };
+    }
+  }
+  return { ok: true, mensagem: 'Avaliação não encontrada na planilha.' };
 }
 
 /**
@@ -690,6 +767,10 @@ function lerAvaliacoes_() {
   for (var i = 1; i < valores.length; i++) {
     var l = valores[i];
     if (!l[0]) continue;
+    var dims = null;
+    if (l.length > 8 && l[8]) {
+      try { dims = JSON.parse(String(l[8])); } catch (e) { dims = null; }
+    }
     resultado.push({
       id: String(l[0]),
       data: String(l[1]),
@@ -698,7 +779,10 @@ function lerAvaliacoes_() {
       instrumento: String(l[4]),
       nota: Number(l[5]),
       feedback: String(l[6]),
-      avaliador: String(l[7])
+      avaliador: String(l[7]),
+      dimensoes: dims,
+      conceito: l.length > 9 ? String(l[9] || '') : '',
+      linkEvidencia: l.length > 10 ? String(l[10] || '') : ''
     });
   }
   return resultado;

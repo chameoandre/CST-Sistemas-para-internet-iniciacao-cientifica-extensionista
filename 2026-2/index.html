@@ -18,7 +18,7 @@
 
   <!-- Google Sign-In Identity Services & Estilos Dinâmicos -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="ice-live.css?v=20261107-6">
+  <link rel="stylesheet" href="ice-live.css?v=20261204-1">
 
   <style>
     :root {
@@ -399,20 +399,23 @@
         <button class="tab-btn" onclick="switchTab('tab-roteiros')">
           <i class="bi bi-code-slash"></i> 3. Roteiros Práticos (LaTeX &amp; Python)
         </button>
+        <button class="tab-btn" onclick="switchTab('tab-projetos-ativos')">
+          <i class="bi bi-rocket-takeoff-fill"></i> 4. Projetos Ativos <span class="badge bg-success-subtle text-success ms-1" id="nav-badge-projetos-ativos" style="font-size: 0.65rem;">0</span>
+        </button>
         <button class="tab-btn" onclick="switchTab('tab-projetos')">
-          <i class="bi bi-people"></i> 4. Painel de Equipes (Duplas)
+          <i class="bi bi-people"></i> 5. Equipes &amp; Banco de Temas
         </button>
         <button class="tab-btn" onclick="switchTab('tab-mural')">
-          <i class="bi bi-chat-left-text"></i> 5. Mural de Recados &amp; Demandas
+          <i class="bi bi-chat-left-text"></i> 6. Mural de Recados &amp; Demandas
         </button>
         <button class="tab-btn" onclick="switchTab('tab-avaliacao')">
-          <i class="bi bi-calculator"></i> 6. Sistema de Avaliação
+          <i class="bi bi-award-fill"></i> 7. Notas &amp; Avaliações
         </button>
         <button class="tab-btn" onclick="switchTab('tab-acervo')">
-          <i class="bi bi-journal-bookmark"></i> 7. Acervo &amp; Links
+          <i class="bi bi-journal-bookmark"></i> 8. Acervo &amp; Links
         </button>
         <button class="tab-btn docente-only" id="tabBtnDocente" onclick="switchTab('tab-docente')" style="border-color: rgba(217, 119, 6, 0.45); color: #d97706;" title="Área restrita de gestão docente">
-          <i class="bi bi-shield-lock-fill text-warning"></i> 8. Painel Docente <span class="badge bg-danger-subtle text-danger ms-1" style="font-size: 0.65rem;">Restrito</span>
+          <i class="bi bi-shield-lock-fill text-warning"></i> 9. Painel Docente <span class="badge bg-danger-subtle text-danger ms-1" style="font-size: 0.65rem;">Restrito</span>
         </button>
       </div>
     </div>
@@ -1047,18 +1050,127 @@ plt.show()</code></pre>
     </section>
 
     <!-- ========================================== -->
-    <!-- ABA 4: PAINEL DE EQUIPES -->
+    <!-- ABA 4: PROJETOS ATIVOS (APENAS GRUPOS ATIVOS) -->
+    <!-- ========================================== -->
+    <section id="tab-projetos-ativos" class="tab-content d-none">
+      <!-- Cabeçalho da Guia Projetos Ativos -->
+      <div class="card border-0 shadow-sm rounded-4 p-4 mb-4" style="background: linear-gradient(135deg, rgba(22, 163, 74, 0.08) 0%, rgba(2, 132, 199, 0.06) 100%); border-left: 5px solid var(--ifsc-green, #16a34a) !important;">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+          <div>
+            <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+              <span class="badge bg-success text-white px-2.5 py-1 fw-bold">
+                <i class="bi bi-rocket-takeoff-fill me-1"></i> Projetos Ativos • 2026/2
+              </span>
+              <span class="badge bg-body text-secondary border" id="projetos-ativos-badge-total">Carregando grupos ativos...</span>
+              <span id="ice-sync-status-ativos"></span>
+            </div>
+            <h3 class="h4 font-title fw-bold text-main mb-1">
+              Grupos em Execução &amp; Alimentação das Fichas
+            </h3>
+            <p class="text-muted small mb-0">
+              Visualização limpa contendo apenas os grupos ativos da disciplina. Clique em <strong>Alimentar Ficha</strong> em qualquer card para atualizar links do Overleaf, GitHub, avanços da semana e checkpoint.
+            </p>
+          </div>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <button type="button" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1" onclick="ICE.carregarProjetos()" title="Sincronizar com a planilha agora">
+              <i class="bi bi-arrow-clockwise"></i> Atualizar
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1 docente-only" onclick="switchTab('tab-avaliacao')" title="Ir para a guia de Notas e Avaliações">
+              <i class="bi bi-award-fill"></i> Avaliar &amp; Dar Notas
+            </button>
+            <button type="button" class="btn btn-sm btn-success fw-bold d-inline-flex align-items-center gap-1 shadow-sm" onclick="ICE.abrirModalCadastro()">
+              <i class="bi bi-plus-lg"></i> Novo Projeto Ativo
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Strip de KPIs Rápidos dos Projetos Ativos -->
+      <div class="row g-3 mb-4" id="projetos-ativos-kpis">
+        <div class="col-6 col-md-3">
+          <div class="kpi-mini-card border-top-green">
+            <div class="kpi-mini-label"><i class="bi bi-people-fill text-success me-1"></i>Grupos Ativos</div>
+            <div class="kpi-mini-value text-success" id="kpi-ativos-total">0</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="kpi-mini-card border-top-blue">
+            <div class="kpi-mini-label"><i class="bi bi-file-earmark-text-fill text-primary me-1"></i>Com Overleaf</div>
+            <div class="kpi-mini-value text-primary" id="kpi-ativos-overleaf">0</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="kpi-mini-card border-top-purple">
+            <div class="kpi-mini-label"><i class="bi bi-award-fill text-purple me-1"></i>Já Avaliados</div>
+            <div class="kpi-mini-value" style="color: var(--accent-purple);" id="kpi-ativos-avaliados">0</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="kpi-mini-card border-top-amber">
+            <div class="kpi-mini-label"><i class="bi bi-speedometer2 text-warning me-1"></i>Avanço Médio</div>
+            <div class="kpi-mini-value text-warning" id="kpi-ativos-progresso">0%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Barra de Filtros Rápidos -->
+      <div class="section-card p-3 mb-4">
+        <div class="row g-2 align-items-center">
+          <div class="col-md-5">
+            <div class="input-group input-group-sm">
+              <span class="input-group-text bg-body border-secondary border-opacity-25"><i class="bi bi-search"></i></span>
+              <input type="search" id="filtro-ativos-busca" class="form-control" placeholder="Buscar por integrante, título ou objetivo..." oninput="ICE.renderizarProjetosAtivos()">
+            </div>
+          </div>
+          <div class="col-md-3">
+            <select id="filtro-ativos-trilha" class="form-select form-select-sm" onchange="ICE.renderizarProjetosAtivos()">
+              <option value="todas">Todas as Trilhas</option>
+              <option value="Trilha 1">Trilha 1: Ciência de Dados</option>
+              <option value="Trilha 2">Trilha 2: Acessibilidade Web</option>
+              <option value="Trilha 3">Trilha 3: Desempenho Web</option>
+              <option value="Trilha 4">Trilha 4: Extensão Comunitária</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <select id="filtro-ativos-cp" class="form-select form-select-sm" onchange="ICE.renderizarProjetosAtivos()">
+              <option value="todos">Todos os Checkpoints</option>
+              <option value="1">Checkpoint 1</option>
+              <option value="2">Checkpoint 2</option>
+              <option value="3">Checkpoint 3</option>
+              <option value="4">Checkpoint 4</option>
+            </select>
+          </div>
+          <div class="col-md-2 d-flex align-items-center justify-content-md-end">
+            <div class="form-check form-switch mb-0">
+              <input class="form-check-input" type="checkbox" id="filtro-ativos-sem-overleaf" onchange="ICE.renderizarProjetosAtivos()">
+              <label class="form-check-label small text-muted fw-semibold" for="filtro-ativos-sem-overleaf">Sem Overleaf</label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Grid Limpo Apenas com Cards dos Projetos Ativos -->
+      <div class="row g-3" id="projetos-ativos-container">
+        <!-- Renderizado dinamicamente por ice-live.js -->
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- ABA 5: EQUIPES & BANCO DE TEMAS (TEMÁTICAS RECOLHIDAS) -->
     <!-- ========================================== -->
     <section id="tab-projetos" class="tab-content d-none">
       <div class="section-card mb-4">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
           <div>
-            <h3 class="h5 font-title fw-bold mb-1">Painel de Acompanhamento das Equipes (2026/2)</h3>
-            <p class="text-muted small mb-0">Controle e mentoria dos artigos científicos das duplas e estudantes individuais.</p>
+            <h3 class="h5 font-title fw-bold mb-1">Painel de Equipes Ativas &amp; Banco de Temas (2026/2)</h3>
+            <p class="text-muted small mb-0">Apenas os grupos ativos em andamento são exibidos abaixo. A vitrine de temáticas fica recolhida por padrão para manter o foco nos projetos em curso.</p>
           </div>
-          <div class="d-flex align-items-center gap-2">
-            <button class="btn btn-sm btn-outline-success d-inline-flex align-items-center gap-1" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTemasInspiradores" aria-expanded="true" aria-controls="collapseTemasInspiradores">
-              <i class="bi bi-lightbulb-fill"></i> <span class="d-none d-sm-inline">Banco de Temas</span>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <button class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" type="button" onclick="switchTab('tab-projetos-ativos')">
+              <i class="bi bi-rocket-takeoff-fill"></i> Abrir Guia Projetos Ativos
+            </button>
+            <button class="btn btn-sm btn-outline-success d-inline-flex align-items-center gap-1" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTemasInspiradores" aria-expanded="false" aria-controls="collapseTemasInspiradores">
+              <i class="bi bi-lightbulb-fill"></i> <span class="d-none d-sm-inline">Banco de Temas (15)</span>
             </button>
             <button class="btn btn-sm btn-success d-inline-flex align-items-center gap-1" onclick="ICE.abrirModalCadastro()">
               <i class="bi bi-plus-lg"></i> Cadastrar Dupla / Proposta
@@ -1067,24 +1179,24 @@ plt.show()</code></pre>
         </div>
       </div>
 
-      <!-- VITRINE DE TEMAS INSPIRADORES (EDUCAÇÃO ACESSÍVEL, LIBRAS E TELEMEDICINA) -->
+      <!-- VITRINE DE TEMAS INSPIRADORES (RECOLHIDA POR PADRÃO) -->
       <div class="section-card mb-4 border border-success border-opacity-30" id="secao-temas-inspiracao">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
           <div class="d-flex align-items-center gap-2">
             <span class="badge bg-success-subtle text-success p-2 rounded-circle fs-6">
               <i class="bi bi-lightbulb-fill"></i>
             </span>
             <div>
-              <h4 class="h6 font-title fw-bold text-main mb-0">Vitrine de Temas &amp; Ideias Inspiradoras (com Análise de Dados)</h4>
-              <small class="text-muted">Propostas práticas prontas para direcionar sua pesquisa no formato SBC/COTB com métodos em Python.</small>
+              <h4 class="h6 font-title fw-bold text-main mb-0">Vitrine de Temas &amp; Ideias Inspiradoras <span class="badge bg-secondary-subtle text-secondary ms-1" style="font-size: 0.68rem;">Recolhida</span></h4>
+              <small class="text-muted">Catálogo de 15 temáticas de referência (recolhido a partir desta etapa — clique ao lado para expandir caso precise consultar).</small>
             </div>
           </div>
-          <button class="btn btn-sm btn-light border py-1 px-2 d-inline-flex align-items-center gap-1" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTemasInspiradores" aria-expanded="true" aria-controls="collapseTemasInspiradores" style="font-size: 0.78rem;">
-            <i class="bi bi-chevron-expand"></i> <span id="toggle-temas-text">Recolher / Expandir</span>
+          <button class="btn btn-sm btn-outline-success py-1 px-2.5 d-inline-flex align-items-center gap-1" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTemasInspiradores" aria-expanded="false" aria-controls="collapseTemasInspiradores" style="font-size: 0.78rem;">
+            <i class="bi bi-chevron-down" id="toggle-temas-icon"></i> <span id="toggle-temas-text">Expandir Temáticas (15)</span>
           </button>
         </div>
 
-        <div class="collapse show" id="collapseTemasInspiradores">
+        <div class="collapse mt-3" id="collapseTemasInspiradores">
           <!-- Filtros Rápidos por Eixo Temático -->
           <div class="d-flex flex-wrap gap-2 mb-3 pb-2 border-bottom border-secondary border-opacity-15" id="filtros-temas-inspiradores">
             <button class="btn btn-sm btn-success filter-btn active" onclick="ICE.filtrarTemas('todos', this)">
@@ -1111,12 +1223,14 @@ plt.show()</code></pre>
         </div>
       </div>
 
-      <!-- CARDS DE EQUIPES CADASTRADAS -->
-      <div class="d-flex justify-content-between align-items-center mb-3">
+      <!-- CARDS DE EQUIPES ATIVAS -->
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <h4 class="h6 font-title fw-bold text-main mb-0 d-flex align-items-center gap-2">
-          <i class="bi bi-people-fill text-success"></i> Equipes &amp; Artigos em Andamento
+          <i class="bi bi-people-fill text-success"></i> Grupos Ativos &amp; Artigos em Andamento
         </h4>
-        <span class="badge bg-secondary-subtle text-secondary" id="total-equipes-badge">Carregando equipes...</span>
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-secondary-subtle text-secondary" id="total-equipes-badge">Carregando equipes...</span>
+        </div>
       </div>
 
       <div class="row g-3" id="teams-container">
@@ -1203,70 +1317,247 @@ plt.show()</code></pre>
     </section>
 
     <!-- ========================================== -->
-    <!-- ABA 6: SISTEMA DE AVALIAÇÃO -->
+    <!-- ABA 7: PAINEL DE NOTAS & AVALIAÇÕES (ESTILO PI 2) -->
     <!-- ========================================== -->
     <section id="tab-avaliacao" class="tab-content d-none">
-      <div class="row g-4">
-        <div class="col-lg-8">
-          <div class="section-card h-100">
-            <h3 class="h5 font-title fw-bold mb-3 d-flex align-items-center gap-2">
-              <i class="bi bi-calculator text-success"></i> Critérios de Avaliação &amp; Composição da Média
+      <div class="section-card">
+
+        <!-- Cabeçalho do Painel de Notas -->
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+          <div>
+            <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+              <span class="badge bg-success-subtle text-success border border-success-subtle fw-bold">
+                <i class="bi bi-mortarboard-fill me-1"></i> Avaliação Formativa &amp; Rubricas
+              </span>
+              <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-semibold">
+                Padrão Projeto Integrador II
+              </span>
+            </div>
+            <h3 class="h4 font-title fw-bold text-main mb-1">
+              Painel de Avaliações, Notas &amp; Notificações
             </h3>
-            <p class="text-muted small mb-4">
-              A avaliação da aprendizagem possui caráter formativo, processual e contínuo, baseada em 3 instrumentos principais conforme o Plano de Ensino homologado:
+            <p class="text-muted small mb-0">
+              Gestão integrada das entregas dos grupos ativos por rubricas (4 dimensões), fechamento acadêmico ponderado e devolutivas por e-mail institucional.
             </p>
+          </div>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <button type="button" onclick="ICE.abrirModalAvaliarRubrica()" class="btn btn-sm btn-success fw-bold d-inline-flex align-items-center gap-1 shadow-sm docente-only">
+              <i class="bi bi-award-fill"></i> + Lançar Nota / Avaliar Grupo
+            </button>
+            <button type="button" onclick="ICE.dispararEmailTurmaCompletaNotas()" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1 docente-only" title="Abrir cliente de e-mail com todos os estudantes dos grupos ativos no CCO">
+              <i class="bi bi-envelope-open-fill"></i> E-mail para Turma
+            </button>
+            <button type="button" onclick="ICE.exportarTabelaFechamentoSIGAA()" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 docente-only" title="Copiar notas em formato de planilha TSV para colar direto no SIGAA">
+              <i class="bi bi-clipboard-check-fill"></i> Copiar Tabela SIGAA
+            </button>
+          </div>
+        </div>
 
-            <div class="table-responsive mb-4">
-              <table class="table table-bordered table-hover align-middle small">
-                <thead class="table-light">
-                  <tr>
-                    <th>Instrumento Avaliativo</th>
-                    <th>Descrição &amp; Critérios</th>
-                    <th class="text-center" style="width: 100px;">Peso</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td><strong>Avaliação Conceitual (A1)</strong></td>
-                    <td class="text-muted">Avaliação teórica/prática sobre tipos de pesquisa, conduta ética, normas SBC e diretrizes da extensão universitária.</td>
-                    <td class="text-center fw-bold text-warning">20%</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Produção Contínua (A2)</strong></td>
-                    <td class="text-muted">Assiduidade, pontualidade no cumprimento dos Checkpoints 1, 2 e 3 e participação nas mentorias em laboratório.</td>
-                    <td class="text-center fw-bold text-info">35%</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Artigo SBC &amp; Submissão COTB (A3)</strong></td>
-                    <td class="text-muted">Entrega do Artigo Científico formatado no padrão SBC (Overleaf), gráficos gerados, comprovante de submissão ao COTB e defesa oral na Mostra do Câmpus.</td>
-                    <td class="text-center fw-bold text-success">45%</td>
-                  </tr>
-                </tbody>
-              </table>
+        <!-- INSTRUMENTOS OFICIAIS DE AVALIAÇÃO (PLANO DE ENSINO 2026/2) -->
+        <div class="row g-3 mb-4">
+          <div class="col-md-4">
+            <div class="p-3 rounded-3 h-100 bg-body border border-secondary border-opacity-25" style="border-top: 4px solid #d97706 !important;">
+              <span class="badge bg-warning-subtle text-warning border border-warning border-opacity-25 fw-bold mb-2">INSTRUMENTO A1 (PESO 20%)</span>
+              <h4 class="h6 font-title fw-bold text-main mb-1">Avaliação Conceitual</h4>
+              <p class="text-muted small mb-0">Avaliação teórica/prática sobre tipos de pesquisa, conduta ética, Currículo Lattes, normas SBC/ACM e diretrizes da extensão universitária.</p>
             </div>
-
-            <div class="p-3 bg-body rounded-3 border border-secondary border-opacity-25">
-              <strong class="d-block small text-main mb-1"><i class="bi bi-info-circle text-info me-1"></i> Fórmula de Cálculo da Média Final (MF):</strong>
-              <div class="font-code text-success fw-bold p-2 bg-surface rounded border border-secondary border-opacity-20 text-center">
-                MF = (A1 × 0,20) + (A2 × 0,35) + (A3 × 0,45)
-              </div>
+          </div>
+          <div class="col-md-4">
+            <div class="p-3 rounded-3 h-100 bg-body border border-secondary border-opacity-25" style="border-top: 4px solid #0284c7 !important;">
+              <span class="badge bg-info-subtle text-info border border-info border-opacity-25 fw-bold mb-2">INSTRUMENTO A2 (PESO 35%)</span>
+              <h4 class="h6 font-title fw-bold text-main mb-1">Produção Contínua (Checkpoints)</h4>
+              <p class="text-muted small mb-0">Média das entregas parciais: Checkpoint 1 (Tema &amp; Lattes), Checkpoint 2 (Dados no Colab &amp; Overleaf) e Checkpoint 3 (Versão Preliminar) + mentorias.</p>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="p-3 rounded-3 h-100 bg-body border border-secondary border-opacity-25" style="border-top: 4px solid #16a34a !important;">
+              <span class="badge bg-success-subtle text-success border border-success border-opacity-25 fw-bold mb-2">INSTRUMENTO A3 (PESO 45%)</span>
+              <h4 class="h6 font-title fw-bold text-main mb-1">Artigo COTB &amp; Defesa Oral</h4>
+              <p class="text-muted small mb-0">Artigo científico formatado no padrão ACM/COTB (4 a 6 pp no Overleaf), gráficos vetoriais, comprovante de submissão e apresentação na Mostra do Câmpus.</p>
             </div>
           </div>
         </div>
 
-        <div class="col-lg-4">
-          <div class="section-card h-100">
-            <h3 class="h6 font-title fw-bold mb-3 d-flex align-items-center gap-2">
-              <i class="bi bi-shield-check text-success"></i> Critérios de Aprovação
-            </h3>
-            <ul class="text-muted small ps-3 d-flex flex-column gap-2 mb-0">
-              <li><strong>Frequência Mínima:</strong> 75% dos encontros presenciais obrigatórios.</li>
-              <li><strong>Média Final para Aprovação:</strong> $\ge 6{,}0$ (seis inteiros).</li>
-              <li><strong>Horas de Extensão:</strong> Cumprimento das 30h CHCE vinculadas à produção do artigo extensionista.</li>
-              <li><strong>Recuperação:</strong> Garantida conforme o Regulamento Didático-Pedagógico (RDP) do IFSC.</li>
-            </ul>
+        <!-- FÓRMULA E CRITÉRIOS DE APROVAÇÃO -->
+        <div class="ice-formula-box mb-4">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <strong class="text-main"><i class="bi bi-calculator-fill text-success me-1"></i> Fórmula Oficial (MF):</strong>
+            <code class="px-2 py-1 rounded bg-surface border text-success fw-bold">MF = (A1 × 0,20) + (A2 × 0,35) + (A3 × 0,45)</code>
+          </div>
+          <div class="d-flex flex-wrap align-items-center gap-2 small">
+            <span class="badge bg-success-subtle text-success border border-success border-opacity-25">Aprovação: MF &ge; 6,0</span>
+            <span class="badge bg-info-subtle text-info border border-info border-opacity-25">Frequência &ge; 75%</span>
+            <span class="badge bg-purple-subtle text-purple border border-purple border-opacity-25">30h CHCE Extensão</span>
           </div>
         </div>
+
+        <!-- SUBNAV DE ABAS DE NOTAS (ESTILO PROJETO INTEGRADOR II) -->
+        <div class="notas-subnav" role="tablist">
+          <button type="button" class="notas-subtab-btn active" onclick="ICE.trocarSubAbaNotas('entregas', this)" role="tab">
+            <i class="bi bi-list-check"></i> 1. Entregas &amp; Notas por Grupo
+          </button>
+          <button type="button" class="notas-subtab-btn" onclick="ICE.trocarSubAbaNotas('alunos', this)" role="tab">
+            <i class="bi bi-people-fill"></i> 2. Estudantes &amp; E-mails dos Grupos
+          </button>
+          <button type="button" class="notas-subtab-btn" onclick="ICE.trocarSubAbaNotas('fechamento', this)" role="tab">
+            <i class="bi bi-calculator"></i> 3. Fechamento de Notas &amp; SIGAA
+          </button>
+          <button type="button" class="notas-subtab-btn" onclick="ICE.trocarSubAbaNotas('matriz', this)" role="tab">
+            <i class="bi bi-ui-checks-grid"></i> 4. Matriz Oficial de Rubricas (4 Dimensões)
+          </button>
+        </div>
+
+        <!-- SUBABA 1: ENTREGAS & NOTAS POR GRUPO -->
+        <div class="subtab-pane active" id="subtab-notas-entregas">
+          <!-- Bloco A: Matriz Rápida dos Grupos Ativos -->
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+              <h4 class="h6 font-title fw-bold text-main mb-0">
+                <i class="bi bi-rocket-takeoff-fill text-success me-1"></i> Painel de Avaliação dos Grupos Ativos
+              </h4>
+              <small class="text-muted">Visualize o status de notas de cada grupo ativo por entrega e lance avaliações diretamente com 1 clique:</small>
+            </div>
+            <button type="button" onclick="ICE.abrirModalAvaliarRubrica()" class="btn btn-sm btn-success fw-bold docente-only">
+              <i class="bi bi-plus-circle me-1"></i> Nova Avaliação por Rubrica
+            </button>
+          </div>
+
+          <div id="notas-grupos-ativos-container" class="table-responsive mb-4">
+            <!-- Preenchido dinamicamente por ice-live.js -->
+          </div>
+
+          <hr class="my-4 opacity-25">
+
+          <!-- Bloco B: Histórico Consolidado de Avaliações Registradas -->
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+              <h4 class="h6 font-title fw-bold text-main mb-0">
+                <i class="bi bi-clipboard2-check-fill text-primary me-1"></i> Quadro Consolidado de Avaliações Registradas
+              </h4>
+              <small class="text-muted">Histórico de notas por entrega, detalhamento das 4 dimensões da rubrica, pareceres formativos e disparo de e-mails:</small>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <label for="filtro-notas-instrumento" class="small text-muted fw-bold mb-0 text-nowrap">Filtrar Entrega:</label>
+              <select id="filtro-notas-instrumento" class="form-select form-select-sm" style="width: auto;" onchange="ICE.renderizarTabelaRubricasNotas(this.value)">
+                <option value="todas">Todas as Entregas</option>
+                <option value="A1 (Avaliação Conceitual)">A1: Avaliação Conceitual</option>
+                <option value="A2 (Checkpoint 1: Tema & Lattes)">A2: Checkpoint 1 (Tema &amp; Lattes)</option>
+                <option value="A2 (Checkpoint 2: Dados no Colab & Overleaf)">A2: Checkpoint 2 (Colab &amp; Overleaf)</option>
+                <option value="A2 (Checkpoint 3: Versão Preliminar)">A2: Checkpoint 3 (Versão Preliminar)</option>
+                <option value="A3 (Artigo Final COTB & Defesa)">A3: Artigo Final COTB &amp; Defesa</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="notas-avaliacoes-tabela-container" class="table-responsive">
+            <!-- Preenchido dinamicamente por ice-live.js -->
+          </div>
+        </div>
+
+        <!-- SUBABA 2: ESTUDANTES & E-MAILS DOS GRUPOS -->
+        <div class="subtab-pane" id="subtab-notas-alunos">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+              <h4 class="h6 font-title fw-bold text-main mb-0">
+                <i class="bi bi-envelope-at-fill text-primary me-1"></i> Integrantes &amp; E-mails dos Grupos Ativos
+              </h4>
+              <small class="text-muted">Lista consolidada automaticamente a partir dos grupos ativos para envio rápido de pareceres e notificações:</small>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <button type="button" onclick="ICE.copiarTodosEmailsAtivos()" class="btn btn-sm btn-outline-success">
+                <i class="bi bi-clipboard me-1"></i> Copiar Todos os E-mails
+              </button>
+              <button type="button" onclick="ICE.dispararEmailTurmaCompletaNotas()" class="btn btn-sm btn-outline-primary docente-only">
+                <i class="bi bi-send me-1"></i> Abrir E-mail (CCO)
+              </button>
+            </div>
+          </div>
+
+          <div id="notas-alunos-container" class="table-responsive">
+            <!-- Preenchido dinamicamente por ice-live.js -->
+          </div>
+        </div>
+
+        <!-- SUBABA 3: FECHAMENTO DE NOTAS & EXPORTAÇÃO SIGAA -->
+        <div class="subtab-pane" id="subtab-notas-fechamento">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+              <h4 class="h6 font-title fw-bold text-main mb-0">
+                <i class="bi bi-table text-success me-1"></i> Planilha Consolidada de Fechamento (SIGAA)
+              </h4>
+              <small class="text-muted">Cálculo automático de A1 (20%), A2 (35% — média dos checkpoints lançados), A3 (45%) e Média Final (MF) para os grupos ativos:</small>
+            </div>
+            <button type="button" onclick="ICE.exportarTabelaFechamentoSIGAA()" class="btn btn-sm btn-success fw-bold">
+              <i class="bi bi-clipboard-check-fill me-1"></i> Copiar Tabela para Planilha (SIGAA)
+            </button>
+          </div>
+
+          <div id="notas-fechamento-container" class="table-responsive mb-3">
+            <!-- Preenchido dinamicamente por ice-live.js -->
+          </div>
+
+          <div class="small text-muted">
+            <i class="bi bi-info-circle me-1"></i> <strong>Dica SIGAA:</strong> Ao clicar em <em>Copiar Tabela para Planilha</em>, as notas são copiadas em formato TSV (colunas tabuladas com vírgula decimal) prontas para colar direto no Excel, Google Sheets ou diário eletrônico do SIGAA.
+          </div>
+        </div>
+
+        <!-- SUBABA 4: MATRIZ OFICIAL DE RUBRICAS (4 DIMENSÕES) -->
+        <div class="subtab-pane" id="subtab-notas-matriz">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+              <h4 class="h6 font-title fw-bold text-main mb-0">
+                <i class="bi bi-ui-checks-grid text-primary me-1"></i> Matriz Oficial de Rubricas de Avaliação Formativa (ICE 2026/2)
+              </h4>
+              <small class="text-muted">Critérios estruturados em 4 dimensões (0,0 a 2,5 pontos cada), aplicados nos checkpoints e no artigo final do COTB:</small>
+            </div>
+            <span class="badge bg-primary-subtle text-primary border border-primary border-opacity-25 fw-bold">Pontuação Máxima: 10,0 Pontos</span>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle small mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th style="width: 22%;">Dimensão Avaliativa</th>
+                  <th style="width: 19.5%;">Insuficiente (0,5 pt)</th>
+                  <th style="width: 19.5%;">Em Desenvolvimento (1,2 pt)</th>
+                  <th style="width: 19.5%;">Conforme (2,0 pt)</th>
+                  <th style="width: 19.5%;">Excelente (2,5 pt)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="fw-bold text-main">1. Fundamentação Metodológica &amp; Escopo</td>
+                  <td class="text-muted">Questão de pesquisa ausente ou desconexa da trilha; sem revisão prévia nem objetivos claros.</td>
+                  <td class="text-muted">Problema descrito de forma genérica; objetivos parciais ou metodologia ainda imprecisa.</td>
+                  <td class="text-muted">Pergunta de pesquisa clara, objetivos bem definidos e metodologia coerente com o escopo extensionista.</td>
+                  <td class="text-main fw-semibold">Recorte científico rigoroso, excelente embasamento teórico/Lattes e metodologia replicável.</td>
+                </tr>
+                <tr>
+                  <td class="fw-bold text-main">2. Dados, Análise em Python &amp; Gráficos</td>
+                  <td class="text-muted">Ausência de dados piloto ou gráficos; script não reproduzível ou com erros graves.</td>
+                  <td class="text-muted">Dados coletados parcialmente; gráficos básicos sem tratamento visual ou sem estatísticas descritivas.</td>
+                  <td class="text-muted">Dataset estruturado (CSV), análise em Python/Colab consistente e gráficos legíveis exportados em PDF vetorial.</td>
+                  <td class="text-main fw-semibold">Análise quantitativa sólida (média, desvio, comparações), gráficos no padrão ACM (3,33 pol.) e tabela booktabs impecável.</td>
+                </tr>
+                <tr>
+                  <td class="fw-bold text-main">3. Escrita Científica LaTeX &amp; Template COTB</td>
+                  <td class="text-muted">Projeto não criado no Overleaf ou fora do template ACM sigconf; sem referências BibTeX.</td>
+                  <td class="text-muted">Template iniciado, porém com erros de compilação, figuras desalinhadas ou citações manuais incompletas.</td>
+                  <td class="text-muted">Artigo bem formatado em 2 colunas no Overleaf, figuras e tabelas referenciadas e citações BibTeX válidas.</td>
+                  <td class="text-main fw-semibold">Redação acadêmica fluente (4 a 6 pp), compilação limpa sem warnings críticos e pronto para submissão ao COTB.</td>
+                </tr>
+                <tr>
+                  <td class="fw-bold text-main">4. Impacto Extensionista (CHCE) &amp; Entregas</td>
+                  <td class="text-muted">Sem evidência de vínculo comunitário/extensionista; atrasos recorrentes e ficha desatualizada.</td>
+                  <td class="text-muted">Vínculo extensionista superficial; entregas parciais com necessidade de cobrança docente.</td>
+                  <td class="text-muted">Proposta com claro retorno à comunidade/IFSC, ficha alimentada no dashboard e pontualidade nas mentorias.</td>
+                  <td class="text-main fw-semibold">Alto impacto social/educacional demonstrado, protagonismo exemplar da equipe e excelente defesa/apresentação.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
       </div>
     </section>
 
@@ -1513,11 +1804,12 @@ plt.show()</code></pre>
               <tr>
                 <th style="width: 50px;">#ID</th>
                 <th>Título do Artigo</th>
+                <th>Status</th>
                 <th>Trilha</th>
                 <th>Integrantes &amp; E-mails</th>
                 <th>Overleaf</th>
                 <th>Checkpoint</th>
-                <th class="text-end" style="width: 240px;">Ações Docentes</th>
+                <th class="text-end" style="width: 260px;">Ações Docentes</th>
               </tr>
             </thead>
             <tbody id="tabela-docente-projetos">
@@ -1644,11 +1936,20 @@ plt.show()</code></pre>
       const activeTab = document.getElementById(tabId);
       if (activeTab) activeTab.classList.remove('d-none');
 
-      const activeBtn = Array.from(document.querySelectorAll('.tab-btn')).find(b => b.getAttribute('onclick').includes(tabId));
+      const activeBtn = Array.from(document.querySelectorAll('.tab-btn')).find(b => b.getAttribute('onclick').includes(`'${tabId}'`));
       if (activeBtn) activeBtn.classList.add('active');
 
+      if (tabId === 'tab-projetos-ativos' && window.ICE && typeof window.ICE.renderizarProjetosAtivos === 'function') {
+        window.ICE.renderizarProjetosAtivos();
+      }
+      if (tabId === 'tab-projetos' && window.ICE && typeof window.ICE.renderizarCards === 'function') {
+        window.ICE.renderizarCards();
+      }
       if (tabId === 'tab-mural' && window.ICE && typeof window.ICE.renderizarMural === 'function') {
         window.ICE.renderizarMural();
+      }
+      if (tabId === 'tab-avaliacao' && window.ICE && typeof window.ICE.renderizarPainelNotas === 'function') {
+        window.ICE.renderizarPainelNotas();
       }
       if (tabId === 'tab-docente' && window.ICE && typeof window.ICE.renderizarPainelDocente === 'function') {
         window.ICE.renderizarPainelDocente();
@@ -1699,8 +2000,8 @@ plt.show()</code></pre>
   </script>
 
   <!-- Camada Dinâmica & Gestão de Equipes -->
-  <script src="ice-config.js?v=20261107-7"></script>
-  <script src="ice-live.js?v=20261107-7"></script>
+  <script src="ice-config.js?v=20261204-1"></script>
+  <script src="ice-live.js?v=20261204-1"></script>
 </body>
 
 </html>
