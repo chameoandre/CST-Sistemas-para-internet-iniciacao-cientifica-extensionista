@@ -47,7 +47,7 @@ var CONFIG = {
   NOTIFICAR_EMAIL: true
 };
 
-var CAB_PROJETOS = ['id', 'titulo', 'integrantes', 'trilha', 'objetivo', 'overleaf', 'github', 'checkpoint', 'avancos', 'emails', 'status'];
+var CAB_PROJETOS = ['id', 'titulo', 'integrantes', 'trilha', 'objetivo', 'overleaf', 'github', 'checkpoint', 'avancos', 'emails', 'status', 'colab', 'secoes_json', 'diario_json'];
 var CAB_MEMBROS = ['email', 'nome', 'projetos', 'papel', 'status', 'cadastrado_em'];
 var CAB_ALTERACOES = ['data', 'projeto', 'email', 'autor', 'campo', 'valor_anterior', 'valor_novo'];
 var CAB_RECADOS = ['id', 'data_hora', 'autor_nome', 'autor_email', 'papel', 'tipo_destinatario', 'projeto_id_alvo', 'equipe_alvo', 'titulo', 'conteudo', 'categoria', 'link_apoio', 'fixado', 'status'];
@@ -305,6 +305,18 @@ function lerProjetos_() {
 
     var statusRaw = l.length > 10 ? String(l[10] || '').trim().toLowerCase() : '';
     var statusFinal = statusRaw || 'ativo';
+    var colabVal = l.length > 11 ? String(l[11] || '') : '';
+    var secoesVal = null;
+    if (l.length > 12 && l[12]) {
+      try { secoesVal = JSON.parse(String(l[12])); } catch (e) { secoesVal = null; }
+    }
+    var diarioVal = [];
+    if (l.length > 13 && l[13]) {
+      try {
+        var parsedDiario = JSON.parse(String(l[13]));
+        if (Array.isArray(parsedDiario)) diarioVal = parsedDiario;
+      } catch (e) { diarioVal = []; }
+    }
 
     resultado.push({
       id: idNum,
@@ -319,7 +331,10 @@ function lerProjetos_() {
       emails: emailsLista,
       progresso: calcularProgresso_(String(l[7] || '')),
       status: statusFinal,
-      statusExplicito: Boolean(statusRaw)
+      statusExplicito: Boolean(statusRaw),
+      colab: colabVal,
+      secoes: secoesVal,
+      diario: diarioVal
     });
   }
   return resultado;
@@ -375,7 +390,10 @@ function cadastrarDupla_(p, usuario) {
     checkpoint,
     avancos,
     emailsStr,
-    'ativo'
+    'ativo',
+    p.colab || '',
+    p.secoes ? JSON.stringify(p.secoes) : '',
+    Array.isArray(p.diario) ? JSON.stringify(p.diario) : '[]'
   ]);
 
   // Registra os integrantes na aba membros
@@ -473,6 +491,9 @@ function atualizarFicha_(p, usuario) {
   var novosEmailsStr = novosEmailsArr.join(', ');
   var statusAtualLinha = linhaDados.length > 10 ? String(linhaDados[10] || 'ativo').trim().toLowerCase() : 'ativo';
   var novoStatus = (isDocente && p.status !== undefined) ? String(p.status).trim().toLowerCase() : (statusAtualLinha || 'ativo');
+  var novoColab = p.colab !== undefined ? String(p.colab || '') : (linhaDados.length > 11 ? String(linhaDados[11] || '') : '');
+  var novoSecoesStr = p.secoes !== undefined ? JSON.stringify(p.secoes) : (linhaDados.length > 12 ? String(linhaDados[12] || '') : '');
+  var novoDiarioStr = p.diario !== undefined ? JSON.stringify(p.diario) : (linhaDados.length > 13 ? String(linhaDados[13] || '') : '');
 
   aba.getRange(linhaAlvo, 2).setValue(novoTitulo);
   aba.getRange(linhaAlvo, 3).setValue(novoIntegrantes);
@@ -486,10 +507,20 @@ function atualizarFicha_(p, usuario) {
     aba.getRange(linhaAlvo, 10).setValue(novosEmailsStr);
   }
   if (isDocente && p.status !== undefined) {
-    if (!aba.getRange(1, 11).getValue()) {
-      aba.getRange(1, 11).setValue('status');
-    }
+    if (!aba.getRange(1, 11).getValue()) aba.getRange(1, 11).setValue('status');
     aba.getRange(linhaAlvo, 11).setValue(novoStatus);
+  }
+  if (p.colab !== undefined) {
+    if (!aba.getRange(1, 12).getValue()) aba.getRange(1, 12).setValue('colab');
+    aba.getRange(linhaAlvo, 12).setValue(novoColab);
+  }
+  if (p.secoes !== undefined) {
+    if (!aba.getRange(1, 13).getValue()) aba.getRange(1, 13).setValue('secoes_json');
+    aba.getRange(linhaAlvo, 13).setValue(novoSecoesStr);
+  }
+  if (p.diario !== undefined) {
+    if (!aba.getRange(1, 14).getValue()) aba.getRange(1, 14).setValue('diario_json');
+    aba.getRange(linhaAlvo, 14).setValue(novoDiarioStr);
   }
 
   // Registro de auditoria
@@ -502,11 +533,16 @@ function atualizarFicha_(p, usuario) {
       usuario.nome,
       'atualizarFicha',
       JSON.stringify({ titulo: linhaDados[1], cp: linhaDados[7], overleaf: linhaDados[5], status: statusAtualLinha }),
-      JSON.stringify({ titulo: novoTitulo, cp: novoCheckpoint, overleaf: novoOverleaf, status: novoStatus })
+      JSON.stringify({ titulo: novoTitulo, cp: novoCheckpoint, overleaf: novoOverleaf, status: novoStatus, avancos: novosAvancos })
     ]);
   } catch (e) {
     // Falha silenciosa de auditoria não impede salvamento principal
   }
+
+  var secoesObjRet = null;
+  if (novoSecoesStr) { try { secoesObjRet = JSON.parse(novoSecoesStr); } catch (e) {} }
+  var diarioArrRet = [];
+  if (novoDiarioStr) { try { diarioArrRet = JSON.parse(novoDiarioStr); } catch (e) {} }
 
   var objAtualizado = {
     id: idAlvo,
@@ -515,13 +551,16 @@ function atualizarFicha_(p, usuario) {
     trilha: novaTrilha,
     objetivo: novoObjetivo,
     overleaf: novoOverleaf,
+    colab: novoColab,
     github: novoGithub,
     checkpoint: novoCheckpoint,
     avancos: novosAvancos,
     emails: novosEmailsArr,
     progresso: calcularProgresso_(novoCheckpoint),
     status: novoStatus,
-    statusExplicito: true
+    statusExplicito: true,
+    secoes: secoesObjRet,
+    diario: diarioArrRet
   };
 
   // Se houve alteração relevante (Overleaf ou Checkpoint), notifica por e-mail

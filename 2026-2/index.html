@@ -18,7 +18,7 @@
 
   <!-- Google Sign-In Identity Services & Estilos Dinâmicos -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="ice-live.css?v=20261204-1">
+  <link rel="stylesheet" href="ice-live.css?v=20261204-2">
 
   <style>
     :root {
@@ -654,17 +654,254 @@
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         <div>
           <h3 class="h5 font-title fw-bold text-main mb-1">
-            Roteiros Práticos e Guias de Bancada
+            Roteiros Práticos &amp; Oficina Guiada de Escrita Científica
           </h3>
           <p class="text-muted small mb-0">
-            Guias oficiais passo a passo em 3 etapas integradas: escrita no Overleaf, análise no Colab e pipeline do dado piloto.
+            Siga a oficina sistemática abaixo passo a passo para sair com o rascunho v0 compilando hoje e entregá-lo refinado (v1) com os gráficos do Starter Kit na próxima sexta-feira.
           </p>
         </div>
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
           <button class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1" type="button" data-bs-toggle="collapse" data-bs-target="#collapseCodigosReferencia" aria-expanded="false" aria-controls="collapseCodigosReferencia">
             <i class="bi bi-code-slash"></i> Ver Códigos de Referência
           </button>
         </div>
+      </div>
+
+      <!-- ============================================================== -->
+      <!-- OFICINA SISTEMÁTICA v0 -> v1: DO RASCUNHO COM IA AO ARTIGO COTB -->
+      <!-- ============================================================== -->
+      <div class="section-card mb-4 border border-success border-opacity-40" id="oficina-escrita-sistematica" style="border-top: 4.5px solid var(--ifsc-green, #16a34a) !important;">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3 pb-3 border-bottom border-secondary border-opacity-15">
+          <div>
+            <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+              <span class="badge bg-success text-white fw-bold px-2.5 py-1">
+                <i class="bi bi-magic me-1"></i> Oficina Prática Sistemática • Roteiro 04
+              </span>
+              <span class="badge bg-warning-subtle text-dark border border-warning border-opacity-40 fw-semibold">
+                Hoje: Rascunho v0 (8 Seções)
+              </span>
+              <span class="badge bg-primary-subtle text-primary border border-primary border-opacity-30 fw-semibold">
+                Próxima Sexta: Artigo Refinado v1 + Starter Kit
+              </span>
+            </div>
+            <h4 class="h5 font-title fw-bold text-main mb-1">
+              Guia Passo a Passo: Como Escrever seu Artigo (Rascunho v0 com IA → Refinamento Científico v1)
+            </h4>
+            <p class="text-muted small mb-0">
+              Siga <strong>na ordem exata</strong> os micro-passos abaixo. A meta de hoje é vencer a página em branco e compilar o primeiro rascunho (v0) com as <strong>8 seções oficiais</strong> no Overleaf; até a próxima sexta-feira, sua dupla vai refinar esse texto e inserir os gráficos e tabelas reais do Starter Kit Python.
+            </p>
+          </div>
+          <div class="d-flex gap-2 flex-wrap">
+            <button type="button" class="btn btn-sm btn-outline-success fw-semibold" onclick="switchTab('tab-projetos-ativos')">
+              <i class="bi bi-rocket-takeoff-fill me-1"></i> Ir para Projetos Ativos
+            </button>
+          </div>
+        </div>
+
+        <!-- FASE A: AULA DE HOJE (4 MICRO-PASSOS) -->
+        <div class="mb-4">
+          <div class="d-flex align-items-center gap-2 mb-3">
+            <span class="badge bg-warning text-dark fw-bold px-2.5 py-1">FASE A • AULA DE HOJE</span>
+            <strong class="font-title text-main small">Objetivo: sair da aula com o PDF do Rascunho v0 compilando no Overleaf (8 seções criadas)</strong>
+          </div>
+
+          <div class="row g-3">
+            <!-- MICRO-PASSO 1 -->
+            <div class="col-lg-6">
+              <div class="micro-step-card h-100">
+                <div class="micro-step-head">
+                  <span class="micro-step-num">1</span>
+                  <div>
+                    <h5 class="micro-step-title">Escolha o seu Grupo Ativo</h5>
+                    <small class="text-muted">O painel monta automaticamente o prompt personalizado com o tema da sua dupla.</small>
+                  </div>
+                </div>
+                <div class="mb-2">
+                  <label for="oficina-grupo-select" class="form-label small fw-bold mb-1">Grupo / Projeto:</label>
+                  <select id="oficina-grupo-select" class="form-select form-select-sm" onchange="ICE.atualizarPromptOficina()">
+                    <option value="">-- Selecione seu grupo ativo (ou preencha abaixo) --</option>
+                  </select>
+                </div>
+                <div class="row g-2">
+                  <div class="col-12">
+                    <input type="text" id="oficina-titulo-manual" class="form-control form-control-sm" placeholder="Título ou tema do artigo (preenchido ao escolher o grupo)" oninput="ICE.atualizarPromptOficina(true)">
+                  </div>
+                  <div class="col-12">
+                    <textarea id="oficina-objetivo-manual" class="form-control form-control-sm" rows="2" placeholder="Objetivo / problema de pesquisa (preenchido ao escolher o grupo)" oninput="ICE.atualizarPromptOficina(true)"></textarea>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- MICRO-PASSO 2 -->
+            <div class="col-lg-6">
+              <div class="micro-step-card h-100">
+                <div class="micro-step-head">
+                  <span class="micro-step-num">2</span>
+                  <div>
+                    <h5 class="micro-step-title">Copie o Prompt e gere o Rascunho v0 na IA</h5>
+                    <small class="text-muted">O prompt já pede as <strong>8 seções em LaTeX</strong> com marcadores de onde entrarão seus dados reais.</small>
+                  </div>
+                </div>
+                <pre class="oficina-prompt-box mb-2" id="oficina-prompt-preview"></pre>
+                <div class="d-flex flex-wrap gap-2">
+                  <button type="button" class="btn btn-sm btn-success fw-bold" onclick="ICE.copiarPromptV0()">
+                    <i class="bi bi-clipboard-check-fill me-1"></i> Copiar Prompt Pronto
+                  </button>
+                  <a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-stars me-1"></i> Abrir Gemini
+                  </a>
+                  <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">
+                    <i class="bi bi-chat-dots me-1"></i> Abrir ChatGPT
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <!-- MICRO-PASSO 3 -->
+            <div class="col-lg-6">
+              <div class="micro-step-card h-100">
+                <div class="micro-step-head">
+                  <span class="micro-step-num">3</span>
+                  <div>
+                    <h5 class="micro-step-title">Cole no Overleaf e clique em "Recompile"</h5>
+                    <small class="text-muted">Onde clicar para não dar erro de compilação no template ACM/COTB.</small>
+                  </div>
+                </div>
+                <ol class="small text-muted ps-3 mb-2 d-flex flex-column gap-1">
+                  <li>Abra o seu projeto no <strong>Overleaf</strong> (ou copie o template oficial pelo botão abaixo).</li>
+                  <li>No menu lateral esquerdo do Overleaf, clique no arquivo <code>main.tex</code>.</li>
+                  <li>Encontre as linhas <code>\maketitle</code> e <code>\bibliographystyle</code> e cole as <strong>8 seções</strong> entre elas (e o Resumo dentro de <code>\begin{abstract}...\end{abstract}</code>).</li>
+                  <li>Clique no botão verde <strong>Recompile</strong> no topo e confira se o PDF apareceu à direita.</li>
+                </ol>
+                <div class="d-flex flex-wrap gap-2 mt-auto">
+                  <a href="https://www.overleaf.com/project/6aee47eac2b88b3db042894d" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-danger">
+                    <i class="bi bi-box-arrow-up-right me-1"></i> Abrir Template Overleaf
+                  </a>
+                  <button type="button" class="btn btn-sm btn-outline-secondary" onclick="copyCode('code-esqueleto-8-secoes')">
+                    <i class="bi bi-file-earmark-code me-1"></i> Copiar Esqueleto Limpo (8 Seções)
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- MICRO-PASSO 4 -->
+            <div class="col-lg-6">
+              <div class="micro-step-card h-100">
+                <div class="micro-step-head">
+                  <span class="micro-step-num">4</span>
+                  <div>
+                    <h5 class="micro-step-title">Salve o link do Overleaf e marque v0 no Card</h5>
+                    <small class="text-muted">Registre a entrega de hoje no Dashboard para o professor acompanhar e avaliar.</small>
+                  </div>
+                </div>
+                <ol class="small text-muted ps-3 mb-2 d-flex flex-column gap-1">
+                  <li>No topo direito do Overleaf, clique em <strong>Share</strong> → <strong>Turn on link sharing</strong>.</li>
+                  <li>Copie o segundo link: <strong>Anyone with this link can view this project</strong> (começa com <code>overleaf.com/read/...</code>).</li>
+                  <li>Clique no botão verde abaixo, cole o link no campo <strong>Link Overleaf</strong>, clique em <strong>"Marcar todas como Rascunho v0"</strong> e registre no <strong>Diário de Bordo</strong>!</li>
+                </ol>
+                <div class="d-flex flex-wrap gap-2 mt-auto">
+                  <button type="button" class="btn btn-sm btn-success fw-bold" onclick="ICE.abrirFichaDoGrupoOficina()">
+                    <i class="bi bi-pencil-square me-1"></i> Salvar Link &amp; Marcar v0 no Meu Card
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- FASE B: EXERCÍCIO PARA PRÓXIMA SEXTA-FEIRA (REFINAMENTO v1) -->
+        <div class="p-3 rounded-3 bg-body border border-primary border-opacity-25">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <span class="badge bg-primary text-white fw-bold px-2.5 py-1">FASE B • EXERCÍCIO ATÉ A PRÓXIMA SEXTA-FEIRA</span>
+              <strong class="font-title text-main small">Transformar o Rascunho v0 ("ruim") no Artigo Final Refinado (v1) com Dados Reais</strong>
+            </div>
+            <span class="badge bg-success-subtle text-success border border-success border-opacity-25 small">Compõe Nota A2 (35%)</span>
+          </div>
+
+          <div class="row g-2 small">
+            <div class="col-md-6 col-xl-4">
+              <div class="refino-check-item">
+                <span class="refino-badge">1</span>
+                <div>
+                  <strong class="d-block text-main">Reescrever com a cara do seu projeto</strong>
+                  <span class="text-muted">Trocar frases genéricas da IA pela realidade do seu trabalho no IFSC Garopaba e qual benefício comunitário/extensionista (CHCE) ele gera.</span>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6 col-xl-4">
+              <div class="refino-check-item">
+                <span class="refino-badge">2</span>
+                <div>
+                  <strong class="d-block text-main">Caça a alucinações (Referências Reais)</strong>
+                  <span class="text-muted">A IA costuma inventar artigos. Busque 5+ fontes reais no <a href="https://scholar.google.com.br/" target="_blank" rel="noopener noreferrer" class="fw-bold">Google Scholar</a> ou <a href="https://sol.sbc.org.br/" target="_blank" rel="noopener noreferrer" class="fw-bold">SBC OpenLib</a>, copie o <em>BibTeX</em> e cole em <code>referencias.bib</code>.</span>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6 col-xl-4">
+              <div class="refino-check-item">
+                <span class="refino-badge">3</span>
+                <div>
+                  <strong class="d-block text-main">Rodar o Starter Kit Python no Colab</strong>
+                  <span class="text-muted">Suba o CSV com os seus dados reais no Colab (Roteiro 02/03), execute tudo e baixe <code>grafico_barras.pdf</code>, <code>grafico_boxplot.pdf</code> e <code>tabela_resultados.tex</code>.</span>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6 col-xl-6">
+              <div class="refino-check-item">
+                <span class="refino-badge">4</span>
+                <div>
+                  <strong class="d-block text-main">Inserir Gráficos e Tabela em Desenvolvimento / Discussão</strong>
+                  <span class="text-muted">Faça upload dos arquivos no Overleaf, cole o snippet <code>\includegraphics</code> + <code>\input{tabela_resultados}</code> e <strong>comente os números reais</strong> (médias, comparações e limitações) no texto da Discussão.</span>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6 col-xl-6">
+              <div class="refino-check-item">
+                <span class="refino-badge">5</span>
+                <div>
+                  <strong class="d-block text-main">Fechar Resumo, Considerações Finais e Card (v1)</strong>
+                  <span class="text-muted">Atualize o Resumo e as Considerações Finais com os achados reais, confira 4 a 6 páginas sem erros no Overleaf, marque as 8 seções como <strong>Refinado (v1)</strong> + gráficos/tabelas no card e registre no <strong>Diário de Bordo</strong>!</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ESQUELETO LIMPO OCULTO PARA CÓPIA DE EMERGÊNCIA (8 SEÇÕES) -->
+        <pre class="d-none" id="code-esqueleto-8-secoes"><code>\begin{abstract}
+% [TODO-ALUNO] Escreva em 1 parágrafo (100 a 150 palavras): problema, objetivo, método, principais resultados numéricos do Starter Kit e contribuição extensionista.
+\end{abstract}
+
+\section{Introdução}
+% Contexto do problema, relevância para a comunidade/IFSC Garopaba, pergunta de pesquisa e objetivo geral.
+
+\section{Referencial Teórico}
+% Conceitos fundamentais que sustentam o trabalho, com citações reais do arquivo referencias.bib (ex.: \cite{chave2024}).
+
+\section{Trabalhos Relacionados}
+% Comparação com 2 a 4 estudos semelhantes encontrados no Google Scholar / SBC OpenLib, destacando o diferencial do seu projeto.
+
+\section{Metodologia}
+% Como os dados foram coletados/medidos, ferramentas utilizadas (Python/Pandas/Colab), variáveis (grupo, rodada, valor) e público extensionista.
+
+\section{Desenvolvimento}
+% Passo a passo da solução construída ou experimento executado. Insira aqui a tabela gerada pelo Starter Kit:
+% \input{tabela_resultados}
+
+\section{Discussão}
+% Análise crítica dos gráficos e números reais obtidos. Insira aqui o gráfico vetorial em PDF gerado no Colab:
+% \begin{figure}[htbp]
+%   \centering
+%   \includegraphics[width=\columnwidth]{grafico_barras.pdf}
+%   \caption{Resultados obtidos no experimento piloto.}
+%   \label{fig:resultados}
+% \end{figure}
+% Comente os achados da Figura~\ref{fig:resultados}, limitações e impacto prático.
+
+\section{Considerações Finais}
+% Retome o objetivo, sintetize as conclusões baseadas nos dados reais e indique trabalhos futuros.</code></pre>
       </div>
 
       <!-- GRID DE 3 CARDS PEDAGÓGICOS LADO A LADO (PADRÃO PROJETO INTEGRADOR 2) -->
@@ -1072,6 +1309,9 @@ plt.show()</code></pre>
             </p>
           </div>
           <div class="d-flex align-items-center gap-2 flex-wrap">
+            <button type="button" class="btn btn-sm btn-outline-success d-inline-flex align-items-center gap-1" onclick="switchTab('tab-roteiros')" title="Abrir o passo a passo guiado para gerar o Rascunho v0 e refinar até v1">
+              <i class="bi bi-magic"></i> Oficina v0 → v1
+            </button>
             <button type="button" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1" onclick="ICE.carregarProjetos()" title="Sincronizar com a planilha agora">
               <i class="bi bi-arrow-clockwise"></i> Atualizar
             </button>
@@ -1441,6 +1681,8 @@ plt.show()</code></pre>
               <select id="filtro-notas-instrumento" class="form-select form-select-sm" style="width: auto;" onchange="ICE.renderizarTabelaRubricasNotas(this.value)">
                 <option value="todas">Todas as Entregas</option>
                 <option value="A1 (Avaliação Conceitual)">A1: Avaliação Conceitual</option>
+                <option value="A2 (Entrega v0: Rascunho 8 Seções no Overleaf)">A2: Entrega v0 — Rascunho 8 Seções (Hoje)</option>
+                <option value="A2 (Entrega v1: Artigo Refinado + Gráficos & Tabelas)">A2: Entrega v1 — Artigo Refinado + Starter Kit (Sexta)</option>
                 <option value="A2 (Checkpoint 1: Tema & Lattes)">A2: Checkpoint 1 (Tema &amp; Lattes)</option>
                 <option value="A2 (Checkpoint 2: Dados no Colab & Overleaf)">A2: Checkpoint 2 (Colab &amp; Overleaf)</option>
                 <option value="A2 (Checkpoint 3: Versão Preliminar)">A2: Checkpoint 3 (Versão Preliminar)</option>
@@ -1846,11 +2088,13 @@ plt.show()</code></pre>
                 <div class="col-sm-7">
                   <label class="form-label small fw-bold">Instrumento Avaliativo:</label>
                   <select class="form-select form-select-sm" id="aval-instrumento" required>
-                    <option value="A2 (Checkpoint 1: Tema & Lattes)">A2: Checkpoint 1 (Tema & Lattes)</option>
-                    <option value="A2 (Checkpoint 2: Dados no Colab & Overleaf)" selected>A2: Checkpoint 2 (Colab & Overleaf)</option>
+                    <option value="A2 (Entrega v0: Rascunho 8 Seções no Overleaf)" selected>A2: Entrega v0 — Rascunho 8 Seções (Hoje)</option>
+                    <option value="A2 (Entrega v1: Artigo Refinado + Gráficos & Tabelas)">A2: Entrega v1 — Artigo Refinado + Starter Kit</option>
+                    <option value="A2 (Checkpoint 1: Tema & Lattes)">A2: Checkpoint 1 (Tema &amp; Lattes)</option>
+                    <option value="A2 (Checkpoint 2: Dados no Colab & Overleaf)">A2: Checkpoint 2 (Colab &amp; Overleaf)</option>
                     <option value="A2 (Checkpoint 3: Versão Preliminar)">A2: Checkpoint 3 (Versão Preliminar)</option>
                     <option value="A1 (Avaliação Conceitual)">A1: Avaliação Conceitual</option>
-                    <option value="A3 (Artigo Final COTB & Defesa)">A3: Artigo Final COTB & Defesa</option>
+                    <option value="A3 (Artigo Final COTB & Defesa)">A3: Artigo Final COTB &amp; Defesa</option>
                   </select>
                 </div>
                 <div class="col-sm-5">
@@ -1939,6 +2183,9 @@ plt.show()</code></pre>
       const activeBtn = Array.from(document.querySelectorAll('.tab-btn')).find(b => b.getAttribute('onclick').includes(`'${tabId}'`));
       if (activeBtn) activeBtn.classList.add('active');
 
+      if (tabId === 'tab-roteiros' && window.ICE && typeof window.ICE.renderizarOficinaEscrita === 'function') {
+        window.ICE.renderizarOficinaEscrita();
+      }
       if (tabId === 'tab-projetos-ativos' && window.ICE && typeof window.ICE.renderizarProjetosAtivos === 'function') {
         window.ICE.renderizarProjetosAtivos();
       }
@@ -2000,8 +2247,8 @@ plt.show()</code></pre>
   </script>
 
   <!-- Camada Dinâmica & Gestão de Equipes -->
-  <script src="ice-config.js?v=20261204-1"></script>
-  <script src="ice-live.js?v=20261204-1"></script>
+  <script src="ice-config.js?v=20261204-2"></script>
+  <script src="ice-live.js?v=20261204-2"></script>
 </body>
 
 </html>

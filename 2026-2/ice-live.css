@@ -938,3 +938,146 @@ body:not(.modo-docente-ativo) .docente-only {
 [data-bs-theme="dark"] .nota-pill-baixa { color: #f87171; }
 [data-bs-theme="dark"] .pi-btn-copy { color: #4ade80; }
 [data-bs-theme="dark"] .pi-btn-email { color: #38bdf8; }
+
+/* ==========================================
+   OFICINA SISTEMÁTICA v0 -> v1 & 8 SEÇÕES
+   ========================================== */
+.micro-step-card {
+  background: var(--bg-surface-alt, #f8fafc);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 12px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.micro-step-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  margin-bottom: 0.7rem;
+}
+
+.micro-step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--ifsc-green, #16a34a);
+  color: #ffffff;
+  font-family: var(--font-title, 'Outfit', sans-serif);
+  font-weight: 800;
+  font-size: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.micro-step-title {
+  font-family: var(--font-title, 'Outfit', sans-serif);
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text-main, #0f172a);
+  margin: 0 0 0.1rem 0;
+}
+
+.oficina-prompt-box {
+  background: #0d1117;
+  color: #e6edf3;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  padding: 0.7rem 0.85rem;
+  font-family: var(--font-code, monospace);
+  font-size: 0.74rem;
+  line-height: 1.45;
+  max-height: 145px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.refino-check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 10px;
+  padding: 0.65rem 0.75rem;
+  height: 100%;
+}
+
+.refino-badge {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: rgba(2, 132, 199, 0.14);
+  color: #0284c7;
+  font-weight: 800;
+  font-size: 0.74rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* Chips das 8 Seções do Artigo nos Cards de Projetos Ativos */
+.secoes-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.3rem;
+}
+
+.secao-chip {
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 0.2rem 0.32rem;
+  border-radius: 6px;
+  text-align: center;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.secao-chip-pendente {
+  background: var(--bg-surface-alt, #f1f5f9);
+  color: var(--text-muted, #64748b);
+  border-color: var(--border-color, #e2e8f0);
+}
+
+.secao-chip-v0 {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+  border-color: rgba(245, 158, 11, 0.38);
+}
+
+.secao-chip-v1 {
+  background: rgba(22, 163, 74, 0.16);
+  color: #15803d;
+  border-color: rgba(22, 163, 74, 0.38);
+}
+
+[data-bs-theme="dark"] .secao-chip-v0 { color: #fbbf24; }
+[data-bs-theme="dark"] .secao-chip-v1 { color: #4ade80; }
+
+/* Diário de Bordo */
+.diario-lista {
+  max-height: 170px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.diario-item {
+  background: var(--bg-surface-alt, #f8fafc);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-left: 3px solid var(--accent-blue, #0284c7);
+  border-radius: 8px;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.76rem;
+}
+

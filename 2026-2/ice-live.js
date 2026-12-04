@@ -28,9 +28,94 @@
   const STORAGE_KEY_PROJETOS = 'ice_projetos_2026_2';
   const STORAGE_KEY_AVALIACOES = 'ice_avaliacoes_2026_2';
   const STORAGE_KEY_STATUS_OVERRIDES = 'ice_projetos_status_overrides_2026_2';
+  const STORAGE_KEY_EXTRAS = 'ice_projetos_extras_2026_2';
   const STORAGE_KEY_RECADOS = 'ice_recados_2026_2';
   const STORAGE_KEY_TOKEN = 'ice_google_id_token';
   const STORAGE_KEY_DOCENTES = 'ice_docentes_orientadores';
+
+  // As 8 seções tradicionais obrigatórias do artigo científico (v0 -> v1)
+  const SECOES_ARTIGO_ICE = [
+    { id: 'resumo', nome: 'Resumo', sigla: 'Resumo' },
+    { id: 'introducao', nome: 'Introdução', sigla: 'Introd.' },
+    { id: 'referencial', nome: 'Referencial Teórico', sigla: 'Ref. Teór.' },
+    { id: 'relacionados', nome: 'Trabalhos Relacionados', sigla: 'Trab. Rel.' },
+    { id: 'metodologia', nome: 'Metodologia', sigla: 'Metodol.' },
+    { id: 'desenvolvimento', nome: 'Desenvolvimento', sigla: 'Desenv.' },
+    { id: 'discussao', nome: 'Discussão', sigla: 'Discussão' },
+    { id: 'consideracoes', nome: 'Considerações Finais', sigla: 'Cons. Fin.' }
+  ];
+
+  function normalizarSecoesProjeto(raw) {
+    const base = {
+      resumo: 'pendente',
+      introducao: 'pendente',
+      referencial: 'pendente',
+      relacionados: 'pendente',
+      metodologia: 'pendente',
+      desenvolvimento: 'pendente',
+      discussao: 'pendente',
+      consideracoes: 'pendente',
+      graficos: false,
+      tabelas: false
+    };
+    if (!raw || typeof raw !== 'object') return base;
+    SECOES_ARTIGO_ICE.forEach(s => {
+      const val = String(raw[s.id] || 'pendente').toLowerCase();
+      base[s.id] = (val === 'v0' || val === 'v1') ? val : 'pendente';
+    });
+    base.graficos = Boolean(raw.graficos);
+    base.tabelas = Boolean(raw.tabelas);
+    return base;
+  }
+
+  function contarSecoesProjeto(secoesRaw) {
+    const sec = normalizarSecoesProjeto(secoesRaw);
+    let v0 = 0;
+    let v1 = 0;
+    SECOES_ARTIGO_ICE.forEach(s => {
+      if (sec[s.id] === 'v1') { v1++; v0++; }
+      else if (sec[s.id] === 'v0') { v0++; }
+    });
+    return { v0, v1, total: SECOES_ARTIGO_ICE.length, graficos: sec.graficos, tabelas: sec.tabelas, mapa: sec };
+  }
+
+  function obterExtrasLocais() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_EXTRAS);
+      return raw ? JSON.parse(raw) : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function salvarExtrasLocal(projetoId, extras) {
+    try {
+      const todos = obterExtrasLocais();
+      todos[String(projetoId)] = {
+        ...(todos[String(projetoId)] || {}),
+        ...extras
+      };
+      localStorage.setItem(STORAGE_KEY_EXTRAS, JSON.stringify(todos));
+    } catch (_) {}
+  }
+
+  function aplicarExtrasProjetos(listaProjetos) {
+    const locais = obterExtrasLocais();
+    return (listaProjetos || []).map(p => {
+      const loc = locais[String(p.id)] || {};
+      const colab = p.colab || loc.colab || '';
+      const secoes = normalizarSecoesProjeto(p.secoes || loc.secoes);
+      const diarioRemoto = Array.isArray(p.diario) ? p.diario : [];
+      const diarioLocal = Array.isArray(loc.diario) ? loc.diario : [];
+      const diario = diarioRemoto.length >= diarioLocal.length ? diarioRemoto : diarioLocal;
+      return {
+        ...p,
+        colab,
+        secoes,
+        diario
+      };
+    });
+  }
 
   // Instrumentos oficiais da UC (Plano de Ensino 2026/2: A1=20%, A2=35%, A3=45%)
   const INSTRUMENTOS_ICE = [
@@ -40,6 +125,20 @@
       sigla: 'A1',
       rotuloCurto: 'A1: Conceitual',
       peso: 0.20
+    },
+    {
+      valor: 'A2 (Entrega v0: Rascunho 8 Seções no Overleaf)',
+      grupo: 'A2',
+      sigla: 'v0',
+      rotuloCurto: 'A2 • v0 (8 Seções)',
+      peso: 0.35
+    },
+    {
+      valor: 'A2 (Entrega v1: Artigo Refinado + Gráficos & Tabelas)',
+      grupo: 'A2',
+      sigla: 'v1',
+      rotuloCurto: 'A2 • v1 (Refinado + Kit)',
+      peso: 0.35
     },
     {
       valor: 'A2 (Checkpoint 1: Tema & Lattes)',
@@ -194,6 +293,8 @@
     const s = String(instStr || '').toLowerCase();
     if (s.startsWith('a1') || s.includes('conceitual')) return { grupo: 'A1', chave: 'a1' };
     if (s.startsWith('a3') || s.includes('artigo final') || s.includes('cotb') || s.includes('defesa')) return { grupo: 'A3', chave: 'a3' };
+    if (s.includes('entrega v0') || s.includes('rascunho 8')) return { grupo: 'A2', chave: 'v0' };
+    if (s.includes('entrega v1') || s.includes('artigo refinado')) return { grupo: 'A2', chave: 'v1' };
     if (s.includes('checkpoint 1') || s.includes('cp1') || s.includes('cp 1')) return { grupo: 'A2', chave: 'cp1' };
     if (s.includes('checkpoint 2') || s.includes('cp2') || s.includes('cp 2')) return { grupo: 'A2', chave: 'cp2' };
     if (s.includes('checkpoint 3') || s.includes('cp3') || s.includes('cp 3')) return { grupo: 'A2', chave: 'cp3' };
@@ -203,6 +304,8 @@
   function calcularResumoNotasProjeto(projetoId) {
     const avals = (window.ICE.avaliacoes || []).filter(a => Number(a.projetoId) === Number(projetoId));
     let a1 = null;
+    let v0 = null;
+    let v1 = null;
     let cp1 = null;
     let cp2 = null;
     let cp3 = null;
@@ -214,6 +317,8 @@
       if (Number.isNaN(nota)) return;
       const cls = classificarInstrumento(a.instrumento);
       if (cls.chave === 'a1') a1 = nota;
+      else if (cls.chave === 'v0') { v0 = nota; notasA2.push(nota); }
+      else if (cls.chave === 'v1') { v1 = nota; notasA2.push(nota); }
       else if (cls.chave === 'cp1') { cp1 = nota; notasA2.push(nota); }
       else if (cls.chave === 'cp2') { cp2 = nota; notasA2.push(nota); }
       else if (cls.chave === 'cp3') { cp3 = nota; notasA2.push(nota); }
@@ -238,6 +343,8 @@
 
     return {
       a1,
+      v0,
+      v1,
       cp1,
       cp2,
       cp3,
@@ -637,6 +744,7 @@
     carregarProjetos();
     inicializarAuth();
     renderizarVitrineTemas('todos');
+    renderizarOficinaEscrita();
     renderizarProjetosAtivos();
     renderizarCards();
     renderizarMural();
@@ -675,12 +783,13 @@
         const dados = await resp.json();
         if (dados && dados.ok) {
           if (Array.isArray(dados.projetos) && dados.projetos.length > 0) {
-            const projetosProcessados = aplicarStatusOverrides(dados.projetos);
-            const strAtual = JSON.stringify(window.ICE.projetos.map(p => ({ id: p.id, cp: p.checkpoint, ov: p.overleaf, st: p.status, av: p.avancos })));
-            const strNovo = JSON.stringify(projetosProcessados.map(p => ({ id: p.id, cp: p.checkpoint, ov: p.overleaf, st: p.status, av: p.avancos })));
+            const projetosProcessados = aplicarExtrasProjetos(aplicarStatusOverrides(dados.projetos));
+            const strAtual = JSON.stringify(window.ICE.projetos.map(p => ({ id: p.id, cp: p.checkpoint, ov: p.overleaf, st: p.status, av: p.avancos, sec: p.secoes, col: p.colab })));
+            const strNovo = JSON.stringify(projetosProcessados.map(p => ({ id: p.id, cp: p.checkpoint, ov: p.overleaf, st: p.status, av: p.avancos, sec: p.secoes, col: p.colab })));
             if (strAtual !== strNovo) {
               window.ICE.projetos = projetosProcessados;
               salvarProjetosLocalmente();
+              renderizarOficinaEscrita();
               renderizarProjetosAtivos();
               renderizarCards();
               renderizarPainelNotas();
@@ -738,7 +847,7 @@
           const tit = String(p.titulo || '');
           return !integ.includes('Estudante') && !tit.includes('Análise de Dados de Turismo e Sazonalidade') && !tit.includes('Auditoria de Acessibilidade Digital (WCAG) em Portais Públicos da AMUREL');
         });
-        window.ICE.projetos = aplicarStatusOverrides(parsed);
+        window.ICE.projetos = aplicarExtrasProjetos(aplicarStatusOverrides(parsed));
         salvarProjetosLocalmente();
       } else {
         window.ICE.projetos = [];
@@ -782,8 +891,9 @@
           const dados = await resp.json();
           if (dados && dados.ok) {
             if (Array.isArray(dados.projetos)) {
-              window.ICE.projetos = aplicarStatusOverrides(dados.projetos);
+              window.ICE.projetos = aplicarExtrasProjetos(aplicarStatusOverrides(dados.projetos));
               salvarProjetosLocalmente();
+              renderizarOficinaEscrita();
               renderizarProjetosAtivos();
               renderizarCards();
             }
@@ -1232,6 +1342,8 @@
       const podeEditar = isDocente || isMembro;
       const configTrilha = obterConfigTrilha(p);
       const resumoNotas = calcularResumoNotasProjeto(p.id);
+      const secInfo = contarSecoesProjeto(p.secoes);
+      const diarioLista = Array.isArray(p.diario) ? p.diario : [];
 
       let cpClass = 'badge-cp-1';
       let progresso = p.progresso || 25;
@@ -1247,10 +1359,18 @@
       }
 
       const notasChips = [];
+      if (resumoNotas.v0 !== null) notasChips.push(`<span class="nota-pill ${classePillNota(resumoNotas.v0)}" style="font-size:0.7rem;padding:0.12rem 0.4rem;">v0: ${formatarNotaBR(resumoNotas.v0)}</span>`);
+      if (resumoNotas.v1 !== null) notasChips.push(`<span class="nota-pill ${classePillNota(resumoNotas.v1)}" style="font-size:0.7rem;padding:0.12rem 0.4rem;">v1: ${formatarNotaBR(resumoNotas.v1)}</span>`);
       if (resumoNotas.a1 !== null) notasChips.push(`<span class="nota-pill ${classePillNota(resumoNotas.a1)}" style="font-size:0.7rem;padding:0.12rem 0.4rem;">A1: ${formatarNotaBR(resumoNotas.a1)}</span>`);
       if (resumoNotas.a2 !== null) notasChips.push(`<span class="nota-pill ${classePillNota(resumoNotas.a2)}" style="font-size:0.7rem;padding:0.12rem 0.4rem;">A2: ${formatarNotaBR(resumoNotas.a2)}</span>`);
       if (resumoNotas.a3 !== null) notasChips.push(`<span class="nota-pill ${classePillNota(resumoNotas.a3)}" style="font-size:0.7rem;padding:0.12rem 0.4rem;">A3: ${formatarNotaBR(resumoNotas.a3)}</span>`);
       if (resumoNotas.mf !== null) notasChips.push(`<span class="badge bg-success text-white" style="font-size:0.7rem;">MF${resumoNotas.completo ? '' : ' parcial'}: ${formatarNotaBR(resumoNotas.mf)}</span>`);
+
+      const chips8Secoes = SECOES_ARTIGO_ICE.map(s => {
+        const st = secInfo.mapa[s.id] || 'pendente';
+        const stLabel = st === 'v1' ? 'Refinado v1' : (st === 'v0' ? 'Rascunho v0' : 'Pendente');
+        return `<span class="secao-chip secao-chip-${st}" title="${s.nome}: ${stLabel}">${s.sigla}</span>`;
+      }).join('');
 
       return `
         <div class="col-md-6 col-xl-4" id="card-ativo-${p.id}">
@@ -1269,7 +1389,7 @@
               </div>
             </div>
 
-            <!-- INTEGRANTES, OBJETIVO E AVANÇOS -->
+            <!-- INTEGRANTES, OBJETIVO E RASTREADOR DAS 8 SEÇÕES -->
             <div class="mb-2">
               <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
                 <div class="d-flex align-items-center gap-1 text-main small fw-bold text-truncate" title="${escapeHtml(p.integrantes)}">
@@ -1283,6 +1403,29 @@
               <p class="text-muted small mb-2 text-truncate-2" style="font-size: 0.78rem; line-height: 1.4;" title="${escapeHtml(p.objetivo || '')}">
                 ${escapeHtml(p.objetivo || 'Objetivo da pesquisa em definição.')}
               </p>
+
+              <!-- Rastreador das 8 Seções do Artigo (v0 -> v1) -->
+              <div class="mb-2">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <small class="text-muted fw-semibold" style="font-size: 0.7rem;">
+                    <i class="bi bi-list-columns-reverse text-success me-1"></i>8 Seções do Artigo
+                  </small>
+                  <div class="d-flex align-items-center gap-1">
+                    <span class="badge bg-warning-subtle text-dark border border-warning border-opacity-30" style="font-size:0.64rem;">v0: ${secInfo.v0}/8</span>
+                    <span class="badge bg-success-subtle text-success border border-success border-opacity-30" style="font-size:0.64rem;">v1: ${secInfo.v1}/8</span>
+                  </div>
+                </div>
+                <div class="secoes-mini-grid mb-1">${chips8Secoes}</div>
+                <div class="d-flex gap-1 flex-wrap mt-1">
+                  <span class="badge ${secInfo.graficos ? 'bg-success-subtle text-success border border-success border-opacity-30' : 'bg-body text-muted border'}" style="font-size:0.64rem;">
+                    <i class="bi ${secInfo.graficos ? 'bi-check-circle-fill' : 'bi-circle'} me-1"></i>Gráficos PDF
+                  </span>
+                  <span class="badge ${secInfo.tabelas ? 'bg-success-subtle text-success border border-success border-opacity-30' : 'bg-body text-muted border'}" style="font-size:0.64rem;">
+                    <i class="bi ${secInfo.tabelas ? 'bi-check-circle-fill' : 'bi-circle'} me-1"></i>Tabela LaTeX
+                  </span>
+                  ${diarioLista.length > 0 ? `<span class="badge bg-info-subtle text-info border border-info border-opacity-25" style="font-size:0.64rem;"><i class="bi bi-journal-text me-1"></i>${diarioLista.length} reg.</span>` : ''}
+                </div>
+              </div>
 
               <!-- Últimos Avanços -->
               <div class="avancos-box mb-2">
@@ -1325,13 +1468,23 @@
                   </span>
                 `}
 
+                ${p.colab && p.colab.includes('http') ? `
+                  <a href="${escapeHtml(p.colab)}" target="_blank" rel="noopener noreferrer" class="btn-card-action btn-blue" title="Abrir Starter Kit no Google Colab">
+                    <i class="bi bi-play-circle-fill"></i> Colab
+                  </a>
+                ` : ''}
+
                 ${p.github && p.github.includes('http') ? `
-                  <a href="${escapeHtml(p.github)}" target="_blank" rel="noopener noreferrer" class="btn-card-action" title="Abrir Repositório GitHub / Colab">
+                  <a href="${escapeHtml(p.github)}" target="_blank" rel="noopener noreferrer" class="btn-card-action" title="Abrir Repositório GitHub">
                     <i class="bi bi-github"></i>
                   </a>
                 ` : ''}
 
-                <button type="button" class="btn-card-action" onclick="ICE.abrirModalDetalhes(${p.id})" title="Ver ficha completa">
+                <button type="button" class="btn-card-action btn-purple" onclick="ICE.irParaOficinaComGrupo(${p.id})" title="Gerar Prompt v0 (IA) personalizado para este projeto">
+                  <i class="bi bi-magic"></i> Prompt v0
+                </button>
+
+                <button type="button" class="btn-card-action" onclick="ICE.abrirModalDetalhes(${p.id})" title="Ver ficha completa e Diário de Bordo">
                   <i class="bi bi-eye text-secondary"></i>
                 </button>
 
@@ -1809,11 +1962,11 @@
 
       <!-- MODAL DE EDIÇÃO -->
       <div class="modal fade modal-ice" id="modal-ice-edicao" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
           <div class="modal-content">
             <div class="modal-header">
               <h5 class="modal-title font-title fw-bold d-flex align-items-center gap-2">
-                <i class="bi bi-pencil-square text-primary"></i> Atualizar Ficha do Trabalho
+                <i class="bi bi-pencil-square text-primary"></i> Alimentar / Atualizar Ficha do Trabalho
               </h5>
               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
             </div>
@@ -1846,28 +1999,85 @@
                   <div class="col-md-6">
                     <label class="form-label-ice"><i class="bi bi-people text-primary"></i> Nome dos Integrantes</label>
                     <input type="text" class="form-control form-control-ice" id="edit-integrantes" required>
-                    <small class="text-muted" style="font-size: 0.72rem;">Nomes da dupla ou individual.</small>
+                    <small class="text-muted" id="edit-integrantes-hint" style="font-size: 0.72rem;">Nomes da dupla ou individual.</small>
                   </div>
                   <div class="col-md-6">
                     <label class="form-label-ice"><i class="bi bi-envelope text-secondary"></i> E-mails dos Autores</label>
                     <input type="text" class="form-control form-control-ice" id="edit-emails">
-                    <small class="text-muted" style="font-size: 0.72rem;">Separados por vírgula (para login e e-mails).</small>
+                    <small class="text-muted" id="edit-emails-hint" style="font-size: 0.72rem;">Separados por vírgula (para login e e-mails).</small>
                   </div>
                   <div class="col-12">
                     <label class="form-label-ice">Objetivo da Pesquisa</label>
                     <textarea class="form-control form-control-ice" id="edit-objetivo" rows="2"></textarea>
                   </div>
-                  <div class="col-md-6">
-                    <label class="form-label-ice">Link Overleaf (/read/)</label>
-                    <input type="url" class="form-control form-control-ice" id="edit-overleaf">
+                  <div class="col-md-4">
+                    <label class="form-label-ice"><i class="bi bi-file-earmark-text text-danger"></i> Link Overleaf (/read/)</label>
+                    <input type="url" class="form-control form-control-ice" id="edit-overleaf" placeholder="https://www.overleaf.com/read/...">
                   </div>
-                  <div class="col-md-6">
-                    <label class="form-label-ice">Repositório GitHub</label>
-                    <input type="url" class="form-control form-control-ice" id="edit-github">
+                  <div class="col-md-4">
+                    <label class="form-label-ice"><i class="bi bi-play-circle text-primary"></i> Link Google Colab (Starter Kit)</label>
+                    <input type="url" class="form-control form-control-ice" id="edit-colab" placeholder="https://colab.research.google.com/...">
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label-ice"><i class="bi bi-github"></i> Repositório GitHub</label>
+                    <input type="url" class="form-control form-control-ice" id="edit-github" placeholder="https://github.com/...">
+                  </div>
+
+                  <!-- RASTREADOR DAS 8 SEÇÕES DO ARTIGO (v0 -> v1) -->
+                  <div class="col-12">
+                    <div class="p-3 bg-body rounded-3 border border-success border-opacity-30">
+                      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                        <div>
+                          <strong class="small text-main d-block"><i class="bi bi-list-columns-reverse text-success me-1"></i>Progresso das 8 Seções do Artigo (Rascunho v0 → Refinado v1)</strong>
+                          <small class="text-muted" style="font-size: 0.72rem;">Atualize o estágio de cada seção conforme sua dupla compila no Overleaf e refina com dados reais.</small>
+                        </div>
+                        <div class="d-flex gap-1 flex-wrap">
+                          <button type="button" class="btn btn-sm btn-outline-warning text-dark py-0.5 px-2" style="font-size: 0.72rem;" onclick="ICE.marcarTodasSecoesModal('v0')">
+                            Marcar todas como v0 (Hoje)
+                          </button>
+                          <button type="button" class="btn btn-sm btn-outline-success py-0.5 px-2" style="font-size: 0.72rem;" onclick="ICE.marcarTodasSecoesModal('v1')">
+                            Marcar todas como v1 (Final)
+                          </button>
+                        </div>
+                      </div>
+                      <div class="row g-2 mb-2" id="edit-secoes-grid">
+                        ${SECOES_ARTIGO_ICE.map(s => `
+                          <div class="col-6 col-md-3">
+                            <label class="form-label mb-1 fw-semibold text-main" style="font-size: 0.73rem;" for="edit-sec-${s.id}">${s.nome}</label>
+                            <select class="form-select form-select-sm" id="edit-sec-${s.id}" style="font-size: 0.75rem;">
+                              <option value="pendente">⬜ Pendente</option>
+                              <option value="v0">🟡 Rascunho v0 (IA)</option>
+                              <option value="v1">✅ Refinado v1</option>
+                            </select>
+                          </div>
+                        `).join('')}
+                      </div>
+                      <div class="d-flex flex-wrap gap-3 pt-2 border-top border-secondary border-opacity-15">
+                        <div class="form-check form-switch mb-0">
+                          <input class="form-check-input" type="checkbox" id="edit-sec-graficos">
+                          <label class="form-check-label small fw-semibold" for="edit-sec-graficos">📊 Gráficos do Starter Kit (.pdf) inseridos no Overleaf</label>
+                        </div>
+                        <div class="form-check form-switch mb-0">
+                          <input class="form-check-input" type="checkbox" id="edit-sec-tabelas">
+                          <label class="form-check-label small fw-semibold" for="edit-sec-tabelas">📋 Tabela booktabs (.tex) inserida no Overleaf</label>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- DIÁRIO DE BORDO / ÚLTIMOS AVANÇOS -->
+                  <div class="col-12">
+                    <label class="form-label-ice"><i class="bi bi-journal-plus text-primary"></i> Novo Registro no Diário de Bordo (o que o grupo fez hoje)</label>
+                    <textarea class="form-control form-control-ice" id="edit-nova-entrada-diario" rows="2" placeholder="Ex: Compilamos o rascunho v0 com as 8 seções no Overleaf; falta gerar os gráficos no Colab..."></textarea>
+                    <small class="text-muted" style="font-size: 0.72rem;">Ao salvar, este texto é adicionado ao histórico datado sem apagar os registros anteriores.</small>
                   </div>
                   <div class="col-12">
-                    <label class="form-label-ice">Últimos Avanços / Registro da Semana</label>
-                    <textarea class="form-control form-control-ice" id="edit-avancos" rows="2" placeholder="Descreva brevemente os últimos resultados, gráficos gerados ou entregas alcançadas..."></textarea>
+                    <label class="form-label-ice small text-muted mb-1">Resumo exibido no card (Últimos Avanços)</label>
+                    <input type="text" class="form-control form-control-ice" id="edit-avancos" placeholder="Atualizado automaticamente ao registrar no Diário de Bordo acima">
+                  </div>
+                  <div class="col-12" id="edit-diario-wrapper">
+                    <label class="form-label-ice small text-muted mb-1"><i class="bi bi-clock-history me-1"></i>Histórico Acumulado do Diário de Bordo</label>
+                    <div class="diario-lista" id="edit-diario-historico"></div>
                   </div>
                   <div class="col-12 docente-only">
                     <label class="form-label-ice"><i class="bi bi-toggle-on text-success"></i> Situação do Grupo no Painel (Docente)</label>
@@ -2147,9 +2357,11 @@
                   <div class="col-md-6">
                     <label class="form-label-ice"><i class="bi bi-flag-fill text-primary"></i> Instrumento / Entrega Avaliada *</label>
                     <select class="form-select form-select-ice" id="rub-instrumento-select" required onchange="ICE.aoMudarContextoRubrica()">
+                      <option value="A2 (Entrega v0: Rascunho 8 Seções no Overleaf)" selected>A2: Entrega v0 — Rascunho 8 Seções no Overleaf (Hoje)</option>
+                      <option value="A2 (Entrega v1: Artigo Refinado + Gráficos & Tabelas)">A2: Entrega v1 — Artigo Refinado + Gráficos &amp; Tabelas (Sexta)</option>
                       <option value="A1 (Avaliação Conceitual)">A1: Avaliação Conceitual (Peso 20%)</option>
                       <option value="A2 (Checkpoint 1: Tema & Lattes)">A2: Checkpoint 1 — Tema &amp; Lattes (Peso 35%)</option>
-                      <option value="A2 (Checkpoint 2: Dados no Colab & Overleaf)" selected>A2: Checkpoint 2 — Dados no Colab &amp; Overleaf (Peso 35%)</option>
+                      <option value="A2 (Checkpoint 2: Dados no Colab & Overleaf)">A2: Checkpoint 2 — Dados no Colab &amp; Overleaf (Peso 35%)</option>
                       <option value="A2 (Checkpoint 3: Versão Preliminar)">A2: Checkpoint 3 — Versão Preliminar (Peso 35%)</option>
                       <option value="A3 (Artigo Final COTB & Defesa)">A3: Artigo Final COTB &amp; Defesa Oral (Peso 45%)</option>
                     </select>
@@ -2315,9 +2527,27 @@
     mostrarToast(`Proposta #${novoId} gravada localmente no dispositivo!`);
   };
 
+  window.ICE.marcarTodasSecoesModal = function (estado) {
+    SECOES_ARTIGO_ICE.forEach(s => {
+      const sel = document.getElementById(`edit-sec-${s.id}`);
+      if (sel) sel.value = estado;
+    });
+    if (estado === 'v1') {
+      const g = document.getElementById('edit-sec-graficos');
+      const t = document.getElementById('edit-sec-tabelas');
+      if (g) g.checked = true;
+      if (t) t.checked = true;
+    }
+    mostrarToast(estado === 'v0'
+      ? 'Todas as 8 seções marcadas como Rascunho v0! Clique em Salvar Alterações.'
+      : 'Todas as 8 seções marcadas como Refinado v1! Clique em Salvar Alterações.');
+  };
+
   window.ICE.abrirModalEditar = function (id) {
     const projeto = window.ICE.projetos.find(p => p.id === id);
     if (!projeto) return;
+
+    const isDocente = !!(window.ICE.usuario && window.ICE.usuario.papel === 'docente');
 
     document.getElementById('edit-id').value = projeto.id;
     document.getElementById('edit-titulo').value = projeto.titulo || '';
@@ -2325,14 +2555,70 @@
     document.getElementById('edit-checkpoint').value = projeto.checkpoint || 'Checkpoint 1: Tema & Lattes';
 
     const elInteg = document.getElementById('edit-integrantes');
-    if (elInteg) elInteg.value = projeto.integrantes || '';
     const elEmails = document.getElementById('edit-emails');
-    if (elEmails) elEmails.value = (projeto.emails || []).join(', ');
+    const hintInteg = document.getElementById('edit-integrantes-hint');
+    const hintEmails = document.getElementById('edit-emails-hint');
+
+    if (elInteg) {
+      elInteg.value = projeto.integrantes || '';
+      elInteg.readOnly = !isDocente;
+      elInteg.classList.toggle('bg-body-secondary', !isDocente);
+    }
+    if (elEmails) {
+      elEmails.value = (projeto.emails || []).join(', ');
+      elEmails.readOnly = !isDocente;
+      elEmails.classList.toggle('bg-body-secondary', !isDocente);
+    }
+    if (hintInteg) {
+      hintInteg.innerHTML = isDocente
+        ? 'Nomes da dupla ou individual.'
+        : '<i class="bi bi-lock-fill text-warning me-1"></i>Somente leitura para estudantes (alterável pela equipe docente).';
+    }
+    if (hintEmails) {
+      hintEmails.innerHTML = isDocente
+        ? 'Separados por vírgula (para login e e-mails).'
+        : '<i class="bi bi-lock-fill text-warning me-1"></i>Somente leitura para estudantes (alterável pela equipe docente).';
+    }
 
     document.getElementById('edit-objetivo').value = projeto.objetivo || '';
     document.getElementById('edit-overleaf').value = projeto.overleaf || '';
+    const elColab = document.getElementById('edit-colab');
+    if (elColab) elColab.value = projeto.colab || '';
     document.getElementById('edit-github').value = projeto.github || '';
     document.getElementById('edit-avancos').value = projeto.avancos || '';
+
+    const elNovaEntrada = document.getElementById('edit-nova-entrada-diario');
+    if (elNovaEntrada) elNovaEntrada.value = '';
+
+    // Preenche rastreador das 8 seções
+    const sec = normalizarSecoesProjeto(projeto.secoes);
+    SECOES_ARTIGO_ICE.forEach(s => {
+      const sel = document.getElementById(`edit-sec-${s.id}`);
+      if (sel) sel.value = sec[s.id] || 'pendente';
+    });
+    const chkGraf = document.getElementById('edit-sec-graficos');
+    const chkTab = document.getElementById('edit-sec-tabelas');
+    if (chkGraf) chkGraf.checked = !!sec.graficos;
+    if (chkTab) chkTab.checked = !!sec.tabelas;
+
+    // Renderiza histórico acumulado do Diário de Bordo
+    const histEl = document.getElementById('edit-diario-historico');
+    if (histEl) {
+      const diario = Array.isArray(projeto.diario) ? projeto.diario : [];
+      if (diario.length === 0) {
+        histEl.innerHTML = `<div class="small text-muted p-2 bg-body rounded border">Nenhum registro anterior no Diário de Bordo. Escreva acima o avanço de hoje!</div>`;
+      } else {
+        histEl.innerHTML = diario.map(item => `
+          <div class="diario-item">
+            <div class="d-flex justify-content-between align-items-center mb-0.5">
+              <strong class="text-main" style="font-size:0.72rem;"><i class="bi bi-person-circle text-primary me-1"></i>${escapeHtml(item.autor || 'Equipe')}</strong>
+              <span class="text-muted" style="font-size:0.68rem;"><i class="bi bi-clock me-1"></i>${escapeHtml(item.data || '')}</span>
+            </div>
+            <div class="text-muted">${escapeHtml(item.texto || '')}</div>
+          </div>
+        `).join('');
+      }
+    }
 
     const elStatus = document.getElementById('edit-status');
     if (elStatus) elStatus.value = isProjetoAtivo(projeto) ? 'ativo' : 'inativo';
@@ -2348,30 +2634,68 @@
     const index = window.ICE.projetos.findIndex(p => p.id === id);
     if (index === -1) return;
 
+    const projAtual = window.ICE.projetos[index];
     const elInteg = document.getElementById('edit-integrantes');
     const elEmails = document.getElementById('edit-emails');
     const elStatus = document.getElementById('edit-status');
+    const elColab = document.getElementById('edit-colab');
+    const elNovaEntrada = document.getElementById('edit-nova-entrada-diario');
     const isDocente = !!(window.ICE.usuario && window.ICE.usuario.papel === 'docente');
-    const statusAtual = window.ICE.projetos[index].status || 'ativo';
+    const statusAtual = projAtual.status || 'ativo';
     const novoStatus = (isDocente && elStatus) ? elStatus.value : statusAtual;
+
+    // Captura as 8 seções + gráficos/tabelas
+    const novasSecoes = {};
+    SECOES_ARTIGO_ICE.forEach(s => {
+      const sel = document.getElementById(`edit-sec-${s.id}`);
+      novasSecoes[s.id] = sel ? sel.value : 'pendente';
+    });
+    const chkGraf = document.getElementById('edit-sec-graficos');
+    const chkTab = document.getElementById('edit-sec-tabelas');
+    novasSecoes.graficos = !!(chkGraf && chkGraf.checked);
+    novasSecoes.tabelas = !!(chkTab && chkTab.checked);
+
+    // Diário de bordo acumulado
+    const diarioAtual = Array.isArray(projAtual.diario) ? projAtual.diario.slice() : [];
+    const novaEntradaTxt = elNovaEntrada ? elNovaEntrada.value.trim() : '';
+    let avancosResumo = document.getElementById('edit-avancos').value.trim();
+
+    if (novaEntradaTxt) {
+      const agoraStr = new Date().toLocaleDateString('pt-BR') + ' ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      const autorNome = (window.ICE.usuario && window.ICE.usuario.nome) || projAtual.integrantes || 'Equipe';
+      diarioAtual.unshift({
+        data: agoraStr,
+        autor: autorNome,
+        texto: novaEntradaTxt
+      });
+      avancosResumo = novaEntradaTxt;
+    }
 
     const dadosAtualizados = {
       id: id,
       titulo: document.getElementById('edit-titulo').value.trim(),
       trilha: document.getElementById('edit-trilha').value,
       checkpoint: document.getElementById('edit-checkpoint').value,
-      integrantes: elInteg ? elInteg.value.trim() : window.ICE.projetos[index].integrantes,
-      emails: elEmails ? elEmails.value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean) : window.ICE.projetos[index].emails,
+      integrantes: (isDocente && elInteg) ? elInteg.value.trim() : projAtual.integrantes,
+      emails: (isDocente && elEmails) ? elEmails.value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean) : projAtual.emails,
       objetivo: document.getElementById('edit-objetivo').value.trim(),
       overleaf: document.getElementById('edit-overleaf').value.trim(),
+      colab: elColab ? elColab.value.trim() : (projAtual.colab || ''),
       github: document.getElementById('edit-github').value.trim(),
-      avancos: document.getElementById('edit-avancos').value.trim(),
+      avancos: avancosResumo,
+      secoes: novasSecoes,
+      diario: diarioAtual,
       status: novoStatus
     };
 
     if (isDocente) {
       salvarStatusOverride(id, novoStatus);
     }
+    salvarExtrasLocal(id, {
+      colab: dadosAtualizados.colab,
+      secoes: dadosAtualizados.secoes,
+      diario: dadosAtualizados.diario
+    });
 
     // Fechar modal
     const modalEl = document.getElementById('modal-ice-edicao');
@@ -2382,26 +2706,19 @@
     if (window.ICE.config && window.ICE.config.apiUrl) {
       mostrarToast('Atualizando ficha na planilha oficial...');
       try {
-        const idToken = window.ICE.idToken || ('simulado:' + (window.ICE.usuario ? window.ICE.usuario.email : 'docente@ifsc.edu.br'));
-        const resp = await fetch(window.ICE.config.apiUrl, {
-          method: 'POST',
-          mode: 'cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            acao: 'atualizarFicha',
-            idToken: idToken,
-            projeto: dadosAtualizados
-          })
-        });
-        const resJson = await resp.json();
+        const resJson = await chamarApiAppsScript('atualizarFicha', { projeto: dadosAtualizados });
         if (resJson && resJson.ok && resJson.projeto) {
           window.ICE.projetos[index] = {
-            ...window.ICE.projetos[index],
+            ...projAtual,
             ...resJson.projeto,
             emails: dadosAtualizados.emails,
+            colab: dadosAtualizados.colab,
+            secoes: dadosAtualizados.secoes,
+            diario: dadosAtualizados.diario,
             status: novoStatus
           };
           salvarProjetosLocalmente();
+          renderizarOficinaEscrita();
           renderizarProjetosAtivos();
           renderizarCards();
           renderizarPainelNotas();
@@ -2417,16 +2734,10 @@
     }
 
     // Fallback local
-    window.ICE.projetos[index].titulo = dadosAtualizados.titulo;
-    window.ICE.projetos[index].trilha = dadosAtualizados.trilha;
-    window.ICE.projetos[index].checkpoint = dadosAtualizados.checkpoint;
-    window.ICE.projetos[index].integrantes = dadosAtualizados.integrantes;
-    window.ICE.projetos[index].emails = dadosAtualizados.emails;
-    window.ICE.projetos[index].objetivo = dadosAtualizados.objetivo;
-    window.ICE.projetos[index].overleaf = dadosAtualizados.overleaf;
-    window.ICE.projetos[index].github = dadosAtualizados.github;
-    window.ICE.projetos[index].avancos = dadosAtualizados.avancos;
-    window.ICE.projetos[index].status = novoStatus;
+    window.ICE.projetos[index] = {
+      ...projAtual,
+      ...dadosAtualizados
+    };
 
     const cp = dadosAtualizados.checkpoint;
     if (cp.includes('1')) window.ICE.projetos[index].progresso = 25;
@@ -2435,6 +2746,7 @@
     else if (cp.includes('4')) window.ICE.projetos[index].progresso = 100;
 
     salvarProjetosLocalmente();
+    renderizarOficinaEscrita();
     renderizarProjetosAtivos();
     renderizarCards();
     renderizarPainelNotas();
@@ -2491,6 +2803,8 @@
     const isMembro = !!(user && p.emails && p.emails.some(e => e.toLowerCase() === user.email));
     const resumo = calcularResumoNotasProjeto(p.id);
     const avalsProj = (window.ICE.avaliacoes || []).filter(a => Number(a.projetoId) === Number(p.id));
+    const secInfo = contarSecoesProjeto(p.secoes);
+    const diarioLista = Array.isArray(p.diario) ? p.diario : [];
 
     document.getElementById('detalhes-modal-titulo').innerHTML = `
       <i class="bi bi-file-earmark-text text-success"></i> Projeto #${p.id} — Ficha Completa
@@ -2517,10 +2831,13 @@
             <div class="small fw-bold text-muted mb-1"><i class="bi bi-link-45deg text-primary me-1"></i>Links de Produção</div>
             <div class="d-flex flex-wrap gap-2 mt-2">
               ${p.overleaf && p.overleaf.includes('http')
-                ? `<a href="${escapeHtml(p.overleaf)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-danger"><i class="bi bi-file-earmark-text-fill me-1"></i>Abrir Overleaf</a>`
-                : `<span class="badge bg-danger-subtle text-danger">Overleaf não informado</span>`}
+                ? `<a href="${escapeHtml(p.overleaf)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-danger"><i class="bi bi-file-earmark-text-fill me-1"></i>Overleaf</a>`
+                : `<span class="badge bg-danger-subtle text-danger">Overleaf pendente</span>`}
+              ${p.colab && p.colab.includes('http')
+                ? `<a href="${escapeHtml(p.colab)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary"><i class="bi bi-play-circle-fill me-1"></i>Colab</a>`
+                : `<span class="badge bg-secondary-subtle text-secondary">Colab não informado</span>`}
               ${p.github && p.github.includes('http')
-                ? `<a href="${escapeHtml(p.github)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-dark"><i class="bi bi-github me-1"></i>Abrir GitHub</a>`
+                ? `<a href="${escapeHtml(p.github)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-dark"><i class="bi bi-github me-1"></i>GitHub</a>`
                 : `<span class="badge bg-secondary-subtle text-secondary">GitHub não informado</span>`}
             </div>
           </div>
@@ -2532,9 +2849,41 @@
         <p class="small text-main mb-0">${escapeHtml(p.objetivo || 'Ainda não preenchido.')}</p>
       </div>
 
-      <div class="avancos-box mb-3">
-        <strong class="d-block text-main mb-1"><i class="bi bi-journal-check text-success me-1"></i>Últimos Avanços Registrados</strong>
-        <span>${escapeHtml(p.avancos || 'Nenhum avanço registrado até o momento.')}</span>
+      <div class="p-3 bg-body rounded-3 border mb-3">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+          <span class="small fw-bold text-muted"><i class="bi bi-list-columns-reverse text-success me-1"></i>Progresso das 8 Seções do Artigo</span>
+          <div class="d-flex gap-1">
+            <span class="badge bg-warning-subtle text-dark border border-warning border-opacity-30">v0: ${secInfo.v0}/8</span>
+            <span class="badge bg-success-subtle text-success border border-success border-opacity-30">v1: ${secInfo.v1}/8</span>
+            <span class="badge ${secInfo.graficos ? 'bg-success text-white' : 'bg-secondary-subtle text-secondary'}">Gráficos</span>
+            <span class="badge ${secInfo.tabelas ? 'bg-success text-white' : 'bg-secondary-subtle text-secondary'}">Tabela</span>
+          </div>
+        </div>
+        <div class="secoes-mini-grid">
+          ${SECOES_ARTIGO_ICE.map(s => {
+            const st = secInfo.mapa[s.id] || 'pendente';
+            const rot = st === 'v1' ? 'Refinado v1' : (st === 'v0' ? 'Rascunho v0' : 'Pendente');
+            return `<span class="secao-chip secao-chip-${st}" title="${s.nome}: ${rot}">${s.nome}</span>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="p-3 bg-body rounded-3 border mb-3">
+        <div class="small fw-bold text-muted mb-2"><i class="bi bi-journal-check text-primary me-1"></i>Diário de Bordo &amp; Últimos Avanços (${diarioLista.length})</div>
+        ${diarioLista.length === 0
+          ? `<div class="small text-muted">${escapeHtml(p.avancos || 'Nenhum avanço registrado até o momento.')}</div>`
+          : `<div class="diario-lista">
+              ${diarioLista.map(item => `
+                <div class="diario-item">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <strong class="text-main">${escapeHtml(item.autor || 'Equipe')}</strong>
+                    <span class="text-muted" style="font-size:0.7rem;">${escapeHtml(item.data || '')}</span>
+                  </div>
+                  <div class="text-muted">${escapeHtml(item.texto || '')}</div>
+                </div>
+              `).join('')}
+            </div>`
+        }
       </div>
 
       <div class="p-3 bg-body rounded-3 border">
@@ -3890,6 +4239,7 @@
 
     const linhas = ativos.map(p => {
       const r = calcularResumoNotasProjeto(p.id);
+      const secInfo = contarSecoesProjeto(p.secoes);
       const mfTexto = r.mf !== null ? formatarNotaBR(r.mf) : '—';
       const mfBadge = r.mf !== null
         ? `<span class="nota-pill ${classePillNota(r.mf)}">${mfTexto}</span><div class="text-muted" style="font-size:0.66rem;">${r.completo ? 'final' : 'parcial'}</div>`
@@ -3902,12 +4252,16 @@
               <span class="badge bg-success-subtle text-success border border-success border-opacity-25 me-1">#${p.id}</span>
               ${escapeHtml(p.integrantes)}
             </div>
-            <div class="small text-muted text-truncate" style="max-width: 260px;" title="${escapeHtml(p.titulo)}">${escapeHtml(p.titulo)}</div>
+            <div class="small text-muted text-truncate" style="max-width: 240px;" title="${escapeHtml(p.titulo)}">${escapeHtml(p.titulo)}</div>
+          </td>
+          <td class="text-center">
+            <span class="badge bg-warning-subtle text-dark border border-warning border-opacity-30" style="font-size:0.68rem;">v0: ${secInfo.v0}/8</span>
+            <span class="badge bg-success-subtle text-success border border-success border-opacity-30" style="font-size:0.68rem;">v1: ${secInfo.v1}/8</span>
           </td>
           <td class="text-center">${pillClicavel(p.id, 'A1 (Avaliação Conceitual)', r.a1)}</td>
-          <td class="text-center">${pillClicavel(p.id, 'A2 (Checkpoint 1: Tema & Lattes)', r.cp1)}</td>
-          <td class="text-center">${pillClicavel(p.id, 'A2 (Checkpoint 2: Dados no Colab & Overleaf)', r.cp2)}</td>
-          <td class="text-center">${pillClicavel(p.id, 'A2 (Checkpoint 3: Versão Preliminar)', r.cp3)}</td>
+          <td class="text-center">${pillClicavel(p.id, 'A2 (Entrega v0: Rascunho 8 Seções no Overleaf)', r.v0)}</td>
+          <td class="text-center">${pillClicavel(p.id, 'A2 (Entrega v1: Artigo Refinado + Gráficos & Tabelas)', r.v1)}</td>
+          <td class="text-center"><span class="nota-pill ${classePillNota(r.a2)}" title="Média consolidada das entregas de A2 (v0, v1, checkpoints)">${formatarNotaBR(r.a2)}</span></td>
           <td class="text-center">${pillClicavel(p.id, 'A3 (Artigo Final COTB & Defesa)', r.a3)}</td>
           <td class="text-center">${mfBadge}</td>
           <td class="text-end">
@@ -3930,14 +4284,15 @@
       <table class="table table-hover align-middle small mb-0">
         <thead class="table-light font-title">
           <tr>
-            <th style="width: 28%;">Grupo Ativo &amp; Projeto</th>
+            <th style="width: 24%;">Grupo Ativo &amp; Projeto</th>
+            <th class="text-center" title="Status das 8 seções do artigo">8 Seções</th>
             <th class="text-center" title="Avaliação Conceitual (20%)">A1 (20%)</th>
-            <th class="text-center" title="Checkpoint 1 (compõe A2)">CP1</th>
-            <th class="text-center" title="Checkpoint 2 (compõe A2)">CP2</th>
-            <th class="text-center" title="Checkpoint 3 (compõe A2)">CP3</th>
+            <th class="text-center" title="Entrega v0 (Hoje): Rascunho 8 Seções no Overleaf">v0 (Hoje)</th>
+            <th class="text-center" title="Entrega v1 (Sexta): Artigo Refinado + Gráficos & Tabelas">v1 (Sexta)</th>
+            <th class="text-center" title="Média A2 consolidada (35%)">A2 (35%)</th>
             <th class="text-center" title="Artigo COTB & Defesa (45%)">A3 (45%)</th>
-            <th class="text-center" title="Média Ponderada">Média (MF)</th>
-            <th class="text-end" style="width: 130px;">Ações</th>
+            <th class="text-center" title="Média Ponderada">MF</th>
+            <th class="text-end" style="width: 120px;">Ações</th>
           </tr>
         </thead>
         <tbody>${linhas}</tbody>
@@ -4144,6 +4499,8 @@
           : `<span class="badge bg-danger-subtle text-danger">Recuperação${r.completo ? '' : ' (Parcial)'}</span>`);
 
       const a2Detalhe = [
+        r.v0 !== null ? `v0:${formatarNotaBR(r.v0)}` : null,
+        r.v1 !== null ? `v1:${formatarNotaBR(r.v1)}` : null,
         r.cp1 !== null ? `CP1:${formatarNotaBR(r.cp1)}` : null,
         r.cp2 !== null ? `CP2:${formatarNotaBR(r.cp2)}` : null,
         r.cp3 !== null ? `CP3:${formatarNotaBR(r.cp3)}` : null
@@ -4578,6 +4935,128 @@
     }).catch(() => {
       prompt('Copie os dados TSV abaixo:', tsv);
     });
+  };
+
+  // ==========================================
+  // OFICINA SISTEMÁTICA v0 -> v1 (GERADOR DE PROMPT & GUIA)
+  // ==========================================
+  function renderizarOficinaEscrita() {
+    const sel = document.getElementById('oficina-grupo-select');
+    if (!sel) return;
+
+    const valorAnterior = sel.value;
+    const ativos = obterProjetosAtivos();
+
+    sel.innerHTML = `<option value="">-- Selecione seu grupo ativo (ou digite manualmente abaixo) --</option>` +
+      ativos.map(p => `<option value="${p.id}">#${p.id} • ${escapeHtml(p.integrantes)} — ${escapeHtml((p.titulo || '').substring(0, 52))}</option>`).join('');
+
+    if (valorAnterior && ativos.some(p => String(p.id) === String(valorAnterior))) {
+      sel.value = valorAnterior;
+    } else if (!valorAnterior && window.ICE.usuario && window.ICE.usuario.email) {
+      const meuProj = ativos.find(p => (p.emails || []).some(e => e.toLowerCase() === window.ICE.usuario.email));
+      if (meuProj) sel.value = String(meuProj.id);
+    }
+
+    window.ICE.atualizarPromptOficina();
+  }
+  window.ICE.renderizarOficinaEscrita = renderizarOficinaEscrita;
+
+  window.ICE.atualizarPromptOficina = function (manterTextoManual) {
+    const sel = document.getElementById('oficina-grupo-select');
+    const inpTitulo = document.getElementById('oficina-titulo-manual');
+    const inpObj = document.getElementById('oficina-objetivo-manual');
+    const preview = document.getElementById('oficina-prompt-preview');
+    if (!preview) return;
+
+    const idSel = sel ? parseInt(sel.value, 10) : null;
+    const proj = idSel ? (window.ICE.projetos || []).find(p => Number(p.id) === idSel) : null;
+
+    if (proj && !manterTextoManual) {
+      if (inpTitulo) inpTitulo.value = proj.titulo || '';
+      if (inpObj) inpObj.value = proj.objetivo || '';
+    }
+
+    const titulo = (inpTitulo && inpTitulo.value.trim()) || (proj && proj.titulo) || '[ESCREVA AQUI O TÍTULO DO SEU ARTIGO]';
+    const objetivo = (inpObj && inpObj.value.trim()) || (proj && proj.objetivo) || '[DESCREVA AQUI O PROBLEMA E OBJETIVO DO PROJETO]';
+    const trilha = (proj && proj.trilha) || 'Iniciação Científica e Extensionista (CST Sistemas para a Internet — IFSC Câmpus Garopaba)';
+    const integrantes = (proj && proj.integrantes) || 'Estudantes do CST Sistemas para a Internet (IFSC Garopaba)';
+
+    const promptTexto =
+`Atue como orientador de escrita científica em Computação (formato ACM sigconf / Computer on the Beach - COTB).
+Quero gerar um RASCUNHO INICIAL (versão v0) em LaTeX para colar no Overleaf, que minha equipe vai revisar, checar referências e complementar com dados reais do nosso Starter Kit Python até a próxima sexta-feira.
+
+DADOS DO PROJETO:
+- Título: ${titulo}
+- Autores: ${integrantes}
+- Trilha / Contexto: ${trilha} — IFSC Câmpus Garopaba (30h CHCE Extensão)
+- Objetivo / Questão de Pesquisa: ${objetivo}
+
+REGRAS OBRIGATÓRIAS:
+1. Retorne APENAS o conteúdo LaTeX em português (pronto para colar no main.tex do Overleaf, sem \\documentclass nem \\begin{document}).
+2. Inclua OBRIGATORIAMENTE estas 8 seções nesta ordem exata:
+   - \\begin{abstract} ... \\end{abstract} (Resumo de 120 palavras)
+   - \\section{Introdução}
+   - \\section{Referencial Teórico}
+   - \\section{Trabalhos Relacionados}
+   - \\section{Metodologia}
+   - \\section{Desenvolvimento}
+   - \\section{Discussão}
+   - \\section{Considerações Finais}
+3. NÃO invente dados numéricos finais nem referências falsas: onde precisarmos colocar resultados reais do Python/Colab ou artigos reais do Google Scholar, escreva comentários visíveis como:
+   % [TODO-ALUNO: inserir gráfico_barras.pdf e tabela_resultados.tex do Starter Kit]
+   % [TODO-ALUNO: conferir e substituir por citação real em referencias.bib]
+4. Use linguagem acadêmica clara, parágrafos objetivos e compatível com compilação limpa no Overleaf (template ACM sigconf).`;
+
+    preview.textContent = promptTexto;
+  };
+
+  window.ICE.copiarPromptV0 = function () {
+    const preview = document.getElementById('oficina-prompt-preview');
+    if (!preview || !preview.textContent) return;
+    navigator.clipboard.writeText(preview.textContent).then(() => {
+      mostrarToast('✅ Prompt v0 copiado! Agora clique em "Abrir Gemini" ou "Abrir ChatGPT" e cole.');
+    }).catch(() => {
+      prompt('Copie o prompt abaixo:', preview.textContent);
+    });
+  };
+
+  window.ICE.abrirFichaDoGrupoOficina = function () {
+    const sel = document.getElementById('oficina-grupo-select');
+    const idSel = sel ? parseInt(sel.value, 10) : null;
+    if (typeof window.switchTab === 'function') {
+      window.switchTab('tab-projetos-ativos');
+    }
+    if (!idSel) {
+      mostrarToast('Selecione seu grupo na guia Projetos Ativos e clique em "Alimentar Ficha".');
+      return;
+    }
+    const proj = (window.ICE.projetos || []).find(p => Number(p.id) === idSel);
+    const user = window.ICE.usuario;
+    const isDocente = !!(user && user.papel === 'docente');
+    const isMembro = !!(user && proj && proj.emails && proj.emails.some(e => e.toLowerCase() === user.email));
+    if (proj && (isDocente || isMembro)) {
+      setTimeout(() => ICE.abrirModalEditar(idSel), 150);
+    } else if (proj) {
+      mostrarToast('Faça login com o e-mail Google da sua equipe no topo para alimentar a ficha!');
+      setTimeout(() => ICE.abrirModalDetalhes(idSel), 150);
+    }
+  };
+
+  window.ICE.irParaOficinaComGrupo = function (projetoId) {
+    if (typeof window.switchTab === 'function') {
+      window.switchTab('tab-roteiros');
+    }
+    setTimeout(() => {
+      renderizarOficinaEscrita();
+      const sel = document.getElementById('oficina-grupo-select');
+      if (sel && projetoId) {
+        sel.value = String(projetoId);
+        window.ICE.atualizarPromptOficina();
+      }
+      const bloco = document.getElementById('oficina-escrita-sistematica');
+      if (bloco) bloco.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      mostrarToast('Prompt v0 gerado para o seu projeto! Siga os 4 passos da Fase A.');
+    }, 80);
   };
 
   function mostrarToast(msg) {
