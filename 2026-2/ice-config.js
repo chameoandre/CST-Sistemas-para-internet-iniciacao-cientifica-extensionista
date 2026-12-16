@@ -15,6 +15,9 @@ window.ICE_CONFIG = {
   // Dias sem registro a partir dos quais uma dupla aparece como "atenção"
   diasParado: 14,
 
+  // Prazo da Entrega Final (Artigo Refinado v1). Alimenta o contador do Raio-X na aba Projetos Ativos.
+  prazoEntregaFinal: '2026-12-16T23:59:00-03:00',
+
   // Equipe Docente & Professores Orientadores (Titulares e Substitutos com Acesso Administrativo)
   docentesIniciais: [
     {

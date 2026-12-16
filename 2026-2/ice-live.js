@@ -1242,6 +1242,103 @@
   // ==========================================
   // GUIA 4: PROJETOS ATIVOS (APENAS GRUPOS ATIVOS)
   // ==========================================
+  // ==================================================================
+  // ENTREGA FINAL v1 — DESTAQUE DO QUE FALTA (padrão Raio-X do PI 2)
+  // ==================================================================
+  function statusLinkOverleaf(url) {
+    const u = String(url || '').trim();
+    if (!u || !u.includes('http')) return 'pendente';
+    if (/\/read\/|\/share(?:$|[#?\/])/i.test(u)) return 'ok';
+    if (u.includes('/project/')) return 'privado';
+    return 'edicao';
+  }
+
+  function situacaoEntregaV1(p) {
+    const sec = contarSecoesProjeto(p.secoes);
+    const linkSt = statusLinkOverleaf(p.overleaf);
+    const faltas = [];
+    if (linkSt === 'pendente') faltas.push('link do Overleaf');
+    else if (linkSt !== 'ok') faltas.push('link de leitura do Overleaf');
+    if (sec.v1 < sec.total) faltas.push(`${sec.total - sec.v1} seção(ões) em v1`);
+    if (!sec.graficos) faltas.push('gráficos');
+    if (!sec.tabelas) faltas.push('tabela');
+    let nivel = 'parcial';
+    if (linkSt === 'pendente') nivel = 'pendente';
+    else if (faltas.length === 0) nivel = 'entregue';
+    return { nivel, faltas, linkSt, sec };
+  }
+
+  function infoPrazoEntregaFinal() {
+    const cfg = window.ICE_CONFIG || {};
+    if (!cfg.prazoEntregaFinal) return null;
+    const fim = new Date(cfg.prazoEntregaFinal);
+    if (isNaN(fim.getTime())) return null;
+    const ms = fim.getTime() - Date.now();
+    const h = ms / 36e5;
+    let classe = 'normal';
+    let texto;
+    if (ms <= 0) { classe = 'vencido'; texto = 'Prazo encerrado'; }
+    else if (h < 24) { classe = 'critico'; texto = `Faltam ${Math.max(1, Math.round(h))}h`; }
+    else if (h < 48) { classe = 'urgente'; texto = `Faltam ${Math.round(h)}h`; }
+    else if (h < 72) { classe = 'urgente'; texto = `Faltam ${Math.ceil(h / 24)} dias`; }
+    else { texto = `Faltam ${Math.ceil(h / 24)} dias`; }
+    const dataTxt = fim.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    return { classe, texto, dataTxt };
+  }
+
+  function passaFiltroEntregaV1(p) {
+    const fe = window.ICE.filtroEntregaV1 || 'todos';
+    if (fe === 'todos') return true;
+    const s = situacaoEntregaV1(p);
+    if (fe === 'link') return s.linkSt === 'privado' || s.linkSt === 'edicao';
+    return s.nivel === fe;
+  }
+
+  function renderizarRaioXEntregas(todosAtivos) {
+    const box = document.getElementById('raiox-entregas-v1');
+    if (!box) return;
+    const n = todosAtivos.length;
+    if (!n) { box.innerHTML = ''; return; }
+    const sits = todosAtivos.map(p => ({ p, s: situacaoEntregaV1(p) }));
+    const ids = arr => arr.map(x => '#' + x.p.id).join(', ');
+    const entregues = sits.filter(x => x.s.nivel === 'entregue');
+    const parciais = sits.filter(x => x.s.nivel === 'parcial');
+    const pendentes = sits.filter(x => x.s.nivel === 'pendente');
+    const linkCorrigir = sits.filter(x => x.s.linkSt === 'privado' || x.s.linkSt === 'edicao');
+    const prazo = infoPrazoEntregaFinal();
+    const filtro = window.ICE.filtroEntregaV1 || 'todos';
+    const nomesFiltro = { entregue: 'v1 completa', parcial: 'v1 incompleta', pendente: 'sem entrega', link: 'link a corrigir' };
+    const card = (chave, cor, icone, titulo, lista, vazio) => `
+      <button type="button" class="raiox-card raiox-${cor}${filtro === chave ? ' ativo' : ''}${chave === 'pendente' && lista.length ? ' raiox-pulse' : ''}" onclick="ICE.filtrarEntregaV1('${chave}')" title="Clique para filtrar os cards">
+        <div class="raiox-head"><span>${titulo}</span><i class="bi ${icone}"></i></div>
+        <div class="raiox-val">${lista.length} <small>/ ${n}</small></div>
+        <div class="raiox-sub">${lista.length ? (chave === 'entregue' ? '' : 'Falta: ') + ids(lista) : vazio}</div>
+      </button>`;
+    box.innerHTML = `
+      <div class="section-card p-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h3 class="h6 font-title fw-bold mb-0"><i class="bi bi-clipboard2-pulse text-danger me-1"></i> Raio-X da Entrega Final &bull; Artigo Refinado v1</h3>
+            <small class="text-muted">Calculado dos cards: link do Overleaf + 8 seções em v1 + gráficos + tabela. Clique em um quadro para filtrar.</small>
+          </div>
+          ${prazo ? `<span class="ice-prazo-badge ${prazo.classe}"><i class="bi bi-alarm"></i> ${prazo.texto} &bull; até ${prazo.dataTxt}</span>` : ''}
+        </div>
+        <div class="raiox-grid">
+          ${card('entregue', 'green', 'bi-check2-circle', 'v1 Completa', entregues, 'Nenhum grupo completou ainda')}
+          ${card('parcial', 'amber', 'bi-hourglass-split', 'v1 Incompleta', parciais, 'Nenhum grupo parcial')}
+          ${card('pendente', 'red', 'bi-exclamation-octagon', 'Sem Entrega', pendentes, 'Todos enviaram o link')}
+          ${card('link', 'purple', 'bi-link-45deg', 'Link a Corrigir', linkCorrigir, 'Todos com link de leitura')}
+        </div>
+        ${filtro !== 'todos' ? `<div class="mt-2 small"><i class="bi bi-funnel-fill text-primary me-1"></i>Filtrando: <strong>${nomesFiltro[filtro]}</strong> &bull; <a href="#" onclick="ICE.filtrarEntregaV1('todos'); return false;">mostrar todos</a></div>` : ''}
+      </div>`;
+  }
+
+  window.ICE.situacaoEntregaV1 = situacaoEntregaV1;
+  window.ICE.filtrarEntregaV1 = function (chave) {
+    window.ICE.filtroEntregaV1 = (window.ICE.filtroEntregaV1 === chave) ? 'todos' : chave;
+    renderizarProjetosAtivos();
+  };
+
   function renderizarProjetosAtivos() {
     const container = document.getElementById('projetos-ativos-container');
     const todosAtivos = obterProjetosAtivos();
@@ -1278,6 +1375,8 @@
     if (elKpiAval) elKpiAval.textContent = `${totalAvaliados}/${todosAtivos.length}`;
     if (elKpiProg) elKpiProg.textContent = `${progressoMedio}%`;
 
+    renderizarRaioXEntregas(todosAtivos);
+
     if (!container) return;
 
     const user = window.ICE.usuario;
@@ -1301,6 +1400,7 @@
       if (filtroTrilha !== 'todas' && !(p.trilha || '').includes(filtroTrilha)) return false;
       if (filtroCp !== 'todos' && !(p.checkpoint || '').includes(filtroCp)) return false;
       if (apenasSemOverleaf && p.overleaf && p.overleaf.includes('http')) return false;
+      if (!passaFiltroEntregaV1(p)) return false;
       return true;
     });
 
@@ -1344,6 +1444,12 @@
       const resumoNotas = calcularResumoNotasProjeto(p.id);
       const secInfo = contarSecoesProjeto(p.secoes);
       const diarioLista = Array.isArray(p.diario) ? p.diario : [];
+      const entregaV1 = situacaoEntregaV1(p);
+      const faixaV1 = {
+        pendente: { icone: 'bi-exclamation-octagon-fill', texto: 'Entrega v1 pendente — falta o link do Overleaf' },
+        parcial: { icone: 'bi-hourglass-split', texto: 'v1 incompleta — falta: ' + entregaV1.faltas.join(', ') },
+        entregue: { icone: 'bi-check-circle-fill', texto: 'Entrega v1 completa' }
+      }[entregaV1.nivel];
 
       let cpClass = 'badge-cp-1';
       let progresso = p.progresso || 25;
@@ -1374,7 +1480,10 @@
 
       return `
         <div class="col-md-6 col-xl-4" id="card-ativo-${p.id}">
-          <div class="pedagogical-card featured-${configTrilha.cor} h-100">
+          <div class="pedagogical-card featured-${configTrilha.cor} h-100 entrega-v1-${entregaV1.nivel}">
+            <div class="entrega-v1-faixa entrega-v1-faixa-${entregaV1.nivel}" title="${escapeHtml(faixaV1.texto)}">
+              <i class="bi ${faixaV1.icone}"></i><span class="text-truncate">${escapeHtml(faixaV1.texto)}</span>
+            </div>
             <!-- TOPO DO CARD -->
             <div class="pedagogical-card-top">
               <div class="pedagogical-icon ${configTrilha.cor}">
