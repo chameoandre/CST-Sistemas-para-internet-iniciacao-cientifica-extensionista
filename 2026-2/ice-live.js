@@ -987,16 +987,43 @@
   // ==========================================
   // AUTENTICAÇÃO GOOGLE
   // ==========================================
+  // ---- Validade do ID Token do Google (dura ~1h) ----
+  function tokenGoogleExpirado(token) {
+    try {
+      const payload = JSON.parse(atob(String(token).split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      if (!payload.exp) return false;
+      return (payload.exp * 1000) <= (Date.now() + 60 * 1000); // margem de 1 min
+    } catch (_) {
+      return true;
+    }
+  }
+
+  function obterIdTokenValido() {
+    const t = window.ICE.idToken;
+    if (!t) return null;
+    if (tokenGoogleExpirado(t)) {
+      try { sessionStorage.removeItem(STORAGE_KEY_TOKEN); } catch (_) {}
+      window.ICE.idToken = null;
+      window.ICE.usuario = null;
+      document.body.classList.remove('modo-docente-ativo');
+      renderizarBotaoLoginGoogle();
+      return null;
+    }
+    return t;
+  }
+  window.ICE.obterIdTokenValido = obterIdTokenValido;
+
   function inicializarAuth() {
     const authContainer = document.getElementById('ice-auth');
     if (!authContainer) return;
 
     // Verificar se já temos token salvo
     const savedToken = sessionStorage.getItem(STORAGE_KEY_TOKEN);
-    if (savedToken) {
+    if (savedToken && !tokenGoogleExpirado(savedToken)) {
       processarTokenGoogle(savedToken);
       return;
     }
+    if (savedToken) sessionStorage.removeItem(STORAGE_KEY_TOKEN);
 
     renderizarBotaoLoginGoogle();
   }
@@ -1126,6 +1153,11 @@
   };
 
   window.ICE.loginSimulado = function () {
+    if (window.ICE.config && window.ICE.config.apiUrl) {
+      alert('O login do Google não carregou nesta página.\n\nRecarregue com Ctrl+Shift+R, desative bloqueadores de anúncio/rastreamento para este site ou tente outro navegador. '
+        + 'Sem o login do Google com o seu e-mail @aluno.ifsc.edu.br, as alterações NÃO são gravadas na planilha da disciplina.');
+      return;
+    }
     const email = prompt('Digite seu e-mail institucional para identificação (ex: seu.nome@aluno.ifsc.edu.br, andre.moraes@ifsc.edu.br ou alberto.barros@ifsc.edu.br):');
     if (!email) return;
     const emailLower = email.toLowerCase().trim();
@@ -2599,7 +2631,7 @@
     if (window.ICE.config && window.ICE.config.apiUrl) {
       mostrarToast('Enviando proposta para a planilha oficial...');
       try {
-        const idToken = window.ICE.idToken || ('simulado:' + (window.ICE.usuario ? window.ICE.usuario.email : 'aluno@aluno.ifsc.edu.br'));
+        const idToken = (obterIdTokenValido() || '');
         const resp = await fetch(window.ICE.config.apiUrl, {
           method: 'POST',
           mode: 'cors',
@@ -2812,6 +2844,7 @@
     if (modal) modal.hide();
 
     // Sincronização online via Apps Script se apiUrl estiver configurada
+    let erroSincronizacao = null;
     if (window.ICE.config && window.ICE.config.apiUrl) {
       mostrarToast('Atualizando ficha na planilha oficial...');
       try {
@@ -2836,16 +2869,19 @@
           return;
         } else {
           console.warn('Resposta da API ao atualizar:', resJson);
+          erroSincronizacao = 'O servidor não confirmou a gravação na planilha.';
         }
       } catch (err) {
-        console.warn('Falha na conexão online com Apps Script:', err);
+        console.warn('Falha ao gravar no Apps Script:', err);
+        erroSincronizacao = (err && err.message) ? err.message : String(err);
       }
     }
 
     // Fallback local
     window.ICE.projetos[index] = {
       ...projAtual,
-      ...dadosAtualizados
+      ...dadosAtualizados,
+      pendenteSincronizacao: !!erroSincronizacao
     };
 
     const cp = dadosAtualizados.checkpoint;
@@ -2860,7 +2896,14 @@
     renderizarCards();
     renderizarPainelNotas();
     renderizarPainelDocente();
-    mostrarToast(`Ficha #${id} atualizada localmente!`);
+    if (erroSincronizacao) {
+      alert(`⚠️ A Ficha #${id} NÃO foi gravada na planilha da disciplina.\n\nMotivo: ${erroSincronizacao}\n\n`
+        + 'Suas alterações ficaram guardadas só neste navegador. Corrija o problema acima e clique em "Alimentar Ficha" > Salvar novamente. '
+        + 'Se não conseguir, envie o link de leitura do Overleaf por e-mail ao professor.');
+      mostrarToast(`⚠️ Ficha #${id} salva SÓ neste navegador — não chegou à planilha.`);
+    } else {
+      mostrarToast(`Ficha #${id} atualizada localmente!`);
+    }
   };
 
   window.ICE.alternarStatusProjeto = async function (id) {
@@ -3293,7 +3336,7 @@
     // Sincronizar com Apps Script caso esteja online
     if (window.ICE.config && window.ICE.config.apiUrl) {
       try {
-        const idToken = window.ICE.idToken || ('simulado:' + (window.ICE.usuario ? window.ICE.usuario.email : 'andre.moraes@ifsc.edu.br'));
+        const idToken = (obterIdTokenValido() || '');
         fetch(window.ICE.config.apiUrl, {
           method: 'POST',
           mode: 'cors',
@@ -3349,7 +3392,7 @@
 
     if (window.ICE.config && window.ICE.config.apiUrl) {
       try {
-        const idToken = window.ICE.idToken || ('simulado:' + (window.ICE.usuario ? window.ICE.usuario.email : 'andre.moraes@ifsc.edu.br'));
+        const idToken = (obterIdTokenValido() || '');
         fetch(window.ICE.config.apiUrl, {
           method: 'POST',
           mode: 'cors',
@@ -3377,7 +3420,7 @@
     if (window.ICE.config && window.ICE.config.apiUrl) {
       mostrarToast(`Excluindo candidatura #${id} na planilha oficial...`);
       try {
-        const idToken = window.ICE.idToken || ('simulado:' + (window.ICE.usuario ? window.ICE.usuario.email : 'docente@ifsc.edu.br'));
+        const idToken = (obterIdTokenValido() || '');
         const resp = await fetch(window.ICE.config.apiUrl, {
           method: 'POST',
           mode: 'cors',
@@ -3504,7 +3547,7 @@
     if (window.ICE.config && window.ICE.config.apiUrl) {
       mostrarToast('Disparando cobrança de Overleaf em massa...');
       try {
-        const idToken = window.ICE.idToken || ('simulado:' + (window.ICE.usuario ? window.ICE.usuario.email : 'docente@ifsc.edu.br'));
+        const idToken = (obterIdTokenValido() || '');
         const resp = await fetch(window.ICE.config.apiUrl, {
           method: 'POST',
           mode: 'cors',
@@ -3534,7 +3577,7 @@
     if (window.ICE.config && window.ICE.config.apiUrl) {
       mostrarToast('Disparando lembrete do Checkpoint 2 para a turma...');
       try {
-        const idToken = window.ICE.idToken || ('simulado:' + (window.ICE.usuario ? window.ICE.usuario.email : 'docente@ifsc.edu.br'));
+        const idToken = (obterIdTokenValido() || '');
         const resp = await fetch(window.ICE.config.apiUrl, {
           method: 'POST',
           mode: 'cors',
@@ -3566,7 +3609,7 @@
     if (window.ICE.config && window.ICE.config.apiUrl) {
       mostrarToast(`Disparando cobrança para Projeto #${id}...`);
       try {
-        const idToken = window.ICE.idToken || ('simulado:' + (window.ICE.usuario ? window.ICE.usuario.email : 'docente@ifsc.edu.br'));
+        const idToken = (obterIdTokenValido() || '');
         const resp = await fetch(window.ICE.config.apiUrl, {
           method: 'POST',
           mode: 'cors',
@@ -3622,7 +3665,7 @@
     if (window.ICE.config && window.ICE.config.apiUrl) {
       mostrarToast('Disparando comunicado para toda a turma por e-mail...');
       try {
-        const idToken = window.ICE.idToken || ('simulado:' + (window.ICE.usuario ? window.ICE.usuario.email : 'docente@ifsc.edu.br'));
+        const idToken = (obterIdTokenValido() || '');
         const resp = await fetch(window.ICE.config.apiUrl, {
           method: 'POST',
           mode: 'cors',
@@ -3723,9 +3766,16 @@
       return { ok: true, simulado: true };
     }
     const apiUrl = window.ICE.config.apiUrl.trim();
-    const idToken = window.ICE.idToken || ('simulado:' + (window.ICE.usuario ? window.ICE.usuario.email : 'docente@ifsc.edu.br'));
+    const idToken = obterIdTokenValido();
+    if (!idToken) {
+      const errLogin = new Error('Você não está conectado (ou a sessão expirou). Clique em "Entrar" no topo do dashboard e use seu e-mail @aluno.ifsc.edu.br.');
+      errLogin.daApi = true;
+      throw errLogin;
+    }
     const bodyObj = { acao, idToken, ...payload };
     const bodyStr = JSON.stringify(bodyObj);
+    // Ações cuja gravação precisa ser confirmada: nunca usar o envio cego (no-cors)
+    const exigeConfirmacao = ['atualizarFicha', 'cadastrarDupla', 'salvarAvaliacao', 'excluirAvaliacao', 'excluirDupla', 'salvarRecado'].includes(acao);
 
     try {
       const resp = await fetch(apiUrl, {
@@ -3737,8 +3787,11 @@
       });
       const json = await resp.json();
       if (json && json.ok) return json;
-      throw new Error((json && json.erro) || 'Erro retornado pela API');
+      const errApi = new Error((json && json.erro) || 'Erro retornado pela API');
+      errApi.daApi = true; // a API respondeu e recusou: não adianta tentar outros caminhos
+      throw errApi;
     } catch (postErr) {
+      if (postErr && postErr.daApi) throw postErr;
       console.warn('POST para Apps Script com restrição. Acionando fallback via GET payload...', postErr);
       // Fallback 1: via GET com ?payload=... (evita bloqueios de 302 em POST de Safari/Chrome)
       try {
@@ -3746,9 +3799,22 @@
         const respGet = await fetch(urlGet, { method: 'GET', mode: 'cors', cache: 'no-store' });
         const jsonGet = await respGet.json();
         if (jsonGet && jsonGet.ok) return jsonGet;
-      } catch (_) {}
+        if (jsonGet && jsonGet.erro) {
+          const errGet = new Error(jsonGet.erro);
+          errGet.daApi = true;
+          throw errGet;
+        }
+      } catch (getErr) {
+        if (getErr && getErr.daApi) throw getErr;
+      }
 
-      // Fallback 2: no-cors fire-and-forget
+      if (exigeConfirmacao) {
+        const errRede = new Error('Não foi possível confirmar a gravação na planilha (falha de conexão com o servidor). Tente novamente em instantes.');
+        errRede.daApi = true;
+        throw errRede;
+      }
+
+      // Fallback 2: no-cors fire-and-forget (apenas ações não críticas)
       try {
         await fetch(apiUrl, {
           method: 'POST',

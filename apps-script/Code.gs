@@ -43,6 +43,10 @@ var CONFIG = {
   // Domínios institucionais aceitos
   DOMINIOS_PERMITIDOS: ['ifsc.edu.br', 'aluno.ifsc.edu.br'],
 
+  // SEGURANÇA: tokens 'simulado:<email>' NÃO são verificados pelo Google.
+  // Manter false em produção; true apenas em testes locais isolados.
+  PERMITIR_LOGIN_SIMULADO: false,
+
   // Flag de envio de e-mails
   NOTIFICAR_EMAIL: true
 };
@@ -235,8 +239,11 @@ function verificarToken_(idToken) {
 
   var docentesAutorizados = obterListaDocentes_();
 
-  // Suporte a modo simulado/demonstração
+  // Suporte a modo simulado/demonstração (desligado em produção)
   if (typeof idToken === 'string' && idToken.indexOf('simulado:') === 0) {
+    if (!CONFIG.PERMITIR_LOGIN_SIMULADO) {
+      throw new Error('Sessão não autenticada. Entre com sua conta Google institucional (@aluno.ifsc.edu.br) no botão "Entrar" do dashboard.');
+    }
     var emailSimulado = idToken.replace('simulado:', '').toLowerCase().trim();
     var isDocSim = docentesAutorizados.indexOf(emailSimulado) !== -1 ||
                    emailSimulado.indexOf('alberto.barros') !== -1 ||
@@ -256,6 +263,10 @@ function verificarToken_(idToken) {
   }
 
   var payload = JSON.parse(resp.getContentText());
+  // O token precisa ter sido emitido para o Client ID deste dashboard
+  if (CONFIG.GOOGLE_CLIENT_ID && payload.aud !== CONFIG.GOOGLE_CLIENT_ID) {
+    throw new Error('Token Google não pertence a este dashboard. Faça login novamente.');
+  }
   var email = (payload.email || '').toLowerCase().trim();
 
   // Validação opcional de domínio institucional
