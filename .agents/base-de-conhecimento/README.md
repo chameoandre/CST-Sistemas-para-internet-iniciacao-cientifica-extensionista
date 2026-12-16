@@ -9,6 +9,7 @@ Registros de decisões, padrões e lições aprendidas que devem orientar qualqu
 | [`temas-pesquisa-extensao.md`](temas-pesquisa-extensao.md) | Catálogo de temas inspiradores (Análise de Dados, Acessibilidade, Libras e Telemedicina) para o COTB |
 | [`oficina-dados-ao-overleaf.md`](oficina-dados-ao-overleaf.md) | Diretriz pedagógica da Oficina Integrada "Do Dado Piloto ao Artigo no Overleaf" (3 colunas universais) |
 | [`sistema-autenticacao-e-notificacoes-email.md`](sistema-autenticacao-e-notificacoes-email.md) | Arquitetura de autenticação Google Identity Services, sincronização e notificações por e-mail (Apps Script + GmailApp) |
+| [`raio-x-entregas-e-destaque-pendentes.md`](raio-x-entregas-e-destaque-pendentes.md) | Padrão do Raio-X da Entrega Final v1, critérios de completude, regra de link do Overleaf (PI 2) e contador de prazo |
 
 
 ## Como contribuir
